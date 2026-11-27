@@ -35,7 +35,7 @@ export function HistoryPage({
         <div className="flex flex-col gap-3 border-b border-line px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-sm font-semibold text-ink">Журнал изменений</h2>
-            <p className="mt-1 text-[11px] text-muted">Все демонстрационные действия с реестром</p>
+            <p className="mt-1 text-[11px] text-muted">События изменений реестра</p>
           </div>
           <label className="flex h-9 w-full items-center gap-2 rounded-lg border border-line px-3 sm:w-[240px]">
             <Search size={14} className="text-slate-400" />
@@ -76,8 +76,8 @@ export function HistoryPage({
       <div className="flex gap-2 rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3 text-[10px] leading-5 text-blue-800">
         <Activity size={14} className="mt-0.5 shrink-0" />
         <span>
-          В рабочей версии журнал будет сохранять дату и автора изменения, а также старое и новое
-          значение.
+          Журнал изменений сохраняется в базе данных. Старые пароли доступны в истории карточек;
+          сами пароли не записываются в журнал событий.
         </span>
       </div>
     </div>

@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
-import { ChevronDown, Download, Filter, Search } from 'lucide-react'
+import { Download, Filter, Search } from 'lucide-react'
 import type { Employee, Tablet } from '../../../entities/asset'
 import { StatusBadge } from '../../../entities/asset'
-import { BrandMark, SortButton, StatCard } from '../../../shared/ui'
+import { BrandMark, Select, SortButton, StatCard } from '../../../shared/ui'
 
 type TabletSortField = 'device' | 'serial' | 'employee' | 'district' | 'key' | 'status'
 
@@ -29,6 +29,10 @@ export function TabletsPage({
     direction: 'asc',
   })
   const [page, setPage] = useState(0)
+  const brandOptions = useMemo(
+    () => ['Все марки', ...new Set(tablets.map((item) => item.brand).filter(Boolean))],
+    [tablets],
+  )
   const globalText = search.trim().toLocaleLowerCase('ru')
   const localText = query.trim().toLocaleLowerCase('ru')
   const filtered = useMemo(
@@ -65,7 +69,7 @@ export function TabletsPage({
             serial: a.serial,
             employee: employeeA,
             district: a.district,
-            key: a.keyId || '',
+            key: a.keyName || '',
             status: a.status,
           }
           const valuesB = {
@@ -73,7 +77,7 @@ export function TabletsPage({
             serial: b.serial,
             employee: employeeB,
             district: b.district,
-            key: b.keyId || '',
+            key: b.keyName || '',
             status: b.status,
           }
           const comparison = valuesA[sort.field].localeCompare(valuesB[sort.field], 'ru', {
@@ -114,7 +118,7 @@ export function TabletsPage({
         item.inventory,
         employees.find((person) => person.id === item.workerId)?.name || '',
         item.district,
-        item.keyId || '',
+        item.keyName || '',
         item.status,
       ]),
     ]
@@ -143,8 +147,9 @@ export function TabletsPage({
         <StatCard
           label="Нужна проверка"
           value={
-            tablets.filter((t) => t.status === 'Требует внимания' || t.status === 'Неисправен')
-              .length
+            tablets.filter((t) =>
+              ['Требует внимания', 'В ремонте', 'Неисправен'].includes(t.status),
+            ).length
           }
           tone="amber"
         />
@@ -175,11 +180,7 @@ export function TabletsPage({
               onChange={onDistrictFilterChange}
               options={['Все подразделения', 'Яранск', 'Кикнур', 'Санчурск', 'Тужа']}
             />
-            <FilterSelect
-              value={brand}
-              onChange={setBrand}
-              options={['Все марки', 'Aquarius', 'Prestigio']}
-            />
+            <FilterSelect value={brand} onChange={setBrand} options={brandOptions} />
             <FilterSelect
               value={status}
               onChange={setStatus}
@@ -188,7 +189,9 @@ export function TabletsPage({
                 'Используется',
                 'В резерве',
                 'Требует внимания',
+                'В ремонте',
                 'Неисправен',
+                'Списан',
               ]}
             />
             <button
@@ -293,9 +296,9 @@ export function TabletsPage({
                     </td>
                     <td className="px-4 py-3.5 text-[11px] text-slate-600">{item.district}</td>
                     <td className="px-4 py-3.5 font-mono text-[10px] text-slate-600">
-                      {item.keyId ? (
+                      {item.keyName ? (
                         <span className="rounded-md bg-indigo-50 px-2 py-1 text-indigo-700">
-                          {item.keyId.toUpperCase()}
+                          {item.keyName}
                         </span>
                       ) : (
                         <span className="text-slate-400">—</span>
@@ -305,7 +308,7 @@ export function TabletsPage({
                       <StatusBadge value={item.status} />
                     </td>
                     <td className="px-4 py-3.5 font-mono text-[11px] text-slate-400">
-                      ••••{item.serial.slice(-4)}
+                      {item.serial ? `••••${item.serial.slice(-4)}` : 'Серийный номер не указан'}
                     </td>
                   </tr>
                 )
@@ -364,20 +367,15 @@ function FilterSelect({
   onChange: (v: string) => void
 }) {
   return (
-    <label className="relative">
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="h-9 max-w-[160px] appearance-none rounded-lg border border-line bg-white pl-3 pr-8 text-[10px] text-slate-600 outline-none focus:border-brand-500"
-      >
-        {options.map((option) => (
-          <option key={option}>{option}</option>
-        ))}
-      </select>
-      <ChevronDown
-        size={12}
-        className="pointer-events-none absolute right-2.5 top-3 text-slate-400"
-      />
-    </label>
+    <Select
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      containerClassName="w-auto"
+      className="h-9 max-w-[160px] rounded-lg border-line pl-3 pr-8 text-[10px] text-slate-600"
+    >
+      {options.map((option) => (
+        <option key={option}>{option}</option>
+      ))}
+    </Select>
   )
 }

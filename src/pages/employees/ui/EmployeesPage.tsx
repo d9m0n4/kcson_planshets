@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Search, UserRound } from 'lucide-react'
+import { Archive, Search, UserRound } from 'lucide-react'
 import type { Employee, Tablet } from '../../../entities/asset'
 import { StatusBadge } from '../../../entities/asset'
 import { BrandMark, SortButton, StatCard } from '../../../shared/ui'
@@ -20,6 +20,7 @@ export function EmployeesPage({
   onOpenEmployee: (id: string) => void
 }) {
   const [query, setQuery] = useState('')
+  const [lifecycle, setLifecycle] = useState<'active' | 'archived' | 'all'>('active')
   const [sort, setSort] = useState<{ field: EmployeeSortField; direction: 'asc' | 'desc' }>({
     field: 'name',
     direction: 'asc',
@@ -30,6 +31,9 @@ export function EmployeesPage({
     () =>
       employees
         .filter((person) => {
+          const isArchived = person.employmentStatus === 'dismissed'
+          if (lifecycle === 'active' && isArchived) return false
+          if (lifecycle === 'archived' && !isArchived) return false
           const haystack = `${person.name} ${person.role} ${person.district}`.toLocaleLowerCase(
             'ru',
           )
@@ -47,7 +51,7 @@ export function EmployeesPage({
             role: a.role,
             district: a.district,
             tablet: `${tabletA?.brand || ''} ${tabletA?.model || ''} ${tabletA?.serial || ''}`,
-            key: tabletA?.keyId || '',
+            key: tabletA?.keyName || '',
             status: tabletA?.status || 'Без планшета',
           }
           const valuesB = {
@@ -55,7 +59,7 @@ export function EmployeesPage({
             role: b.role,
             district: b.district,
             tablet: `${tabletB?.brand || ''} ${tabletB?.model || ''} ${tabletB?.serial || ''}`,
-            key: tabletB?.keyId || '',
+            key: tabletB?.keyName || '',
             status: tabletB?.status || 'Без планшета',
           }
           return (
@@ -65,7 +69,7 @@ export function EmployeesPage({
             }) * (sort.direction === 'asc' ? 1 : -1)
           )
         }),
-    [employees, tablets, globalText, localText, sort],
+    [employees, tablets, globalText, localText, sort, lifecycle],
   )
   const sortBy = (field: EmployeeSortField) =>
     setSort((current) =>
@@ -76,15 +80,18 @@ export function EmployeesPage({
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <StatCard label="В списке" value={employees.length} />
+        <StatCard
+          label="Действующих сотрудников"
+          value={employees.filter((e) => e.employmentStatus !== 'dismissed').length}
+        />
         <StatCard
           label="С выданным планшетом"
-          value={employees.filter((e) => e.tabletId).length}
+          value={employees.filter((e) => e.tabletId && e.employmentStatus !== 'dismissed').length}
           tone="green"
         />
         <StatCard
           label="Без устройства"
-          value={employees.filter((e) => !e.tabletId).length}
+          value={employees.filter((e) => !e.tabletId && e.employmentStatus !== 'dismissed').length}
           tone="amber"
         />
       </div>
@@ -95,18 +102,31 @@ export function EmployeesPage({
               Сотрудники <span className="ml-1 font-normal text-muted">{list.length}</span>
             </h2>
             <p className="mt-1 text-[11px] text-muted">
-              У каждого сотрудника может быть один планшет
+              У каждого действующего сотрудника может быть один планшет
             </p>
           </div>
-          <label className="flex h-9 w-full items-center gap-2 rounded-lg border border-line px-3 sm:w-[240px]">
-            <Search size={14} className="text-slate-400" />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Поиск по ФИО"
-              className="w-full bg-transparent text-xs outline-none placeholder:text-slate-400"
-            />
-          </label>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="flex rounded-lg bg-slate-100 p-1">
+              {(['active', 'archived', 'all'] as const).map((value) => (
+                <button
+                  key={value}
+                  onClick={() => setLifecycle(value)}
+                  className={`rounded-md px-2.5 py-1.5 text-[10px] font-medium ${lifecycle === value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
+                >
+                  {value === 'active' ? 'Действующие' : value === 'archived' ? 'Архив' : 'Все'}
+                </button>
+              ))}
+            </div>
+            <label className="flex h-9 w-full items-center gap-2 rounded-lg border border-line px-3 sm:w-[220px]">
+              <Search size={14} className="text-slate-400" />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Поиск по ФИО"
+                className="w-full bg-transparent text-xs outline-none placeholder:text-slate-400"
+              />
+            </label>
+          </div>
         </div>
         <div className="scrollbar-soft overflow-x-auto">
           <table className="w-full min-w-[760px] text-left">
@@ -170,7 +190,10 @@ export function EmployeesPage({
             </thead>
             <tbody>
               {list.map((person) => {
-                const tablet = tablets.find((t) => t.id === person.tabletId)
+                const tablet = tablets.find(
+                  (t) => t.id === (person.tabletId || person.previousTabletId),
+                )
+                const archived = person.employmentStatus === 'dismissed'
                 return (
                   <tr
                     key={person.id}
@@ -202,7 +225,9 @@ export function EmployeesPage({
                               {tablet.brand} {tablet.model}
                             </span>
                             <span className="mt-0.5 block font-mono text-[9px] text-muted">
-                              {tablet.serial}
+                              {archived
+                                ? `Ранее выдан · ${tablet.serial || 'без серийного номера'}`
+                                : tablet.serial}
                             </span>
                           </span>
                         </button>
@@ -211,10 +236,14 @@ export function EmployeesPage({
                       )}
                     </td>
                     <td className="px-4 py-3.5 font-mono text-[10px] text-slate-600">
-                      {tablet?.keyId || '—'}
+                      {tablet?.keyName || '—'}
                     </td>
                     <td className="px-4 py-3.5">
-                      {tablet ? (
+                      {archived ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-1 text-[10px] font-medium text-slate-600">
+                          <Archive size={12} /> Уволен
+                        </span>
+                      ) : tablet ? (
                         <StatusBadge value={tablet.status} />
                       ) : (
                         <span className="text-[10px] text-slate-400">Без планшета</span>

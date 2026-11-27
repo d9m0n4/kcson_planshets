@@ -151,10 +151,10 @@ export function AppSidebar({
           <div className="mb-4 rounded-xl border border-amber-300/10 bg-amber-300/[.07] p-3.5">
             <div className="flex items-center gap-2 text-xs font-medium text-amber-100">
               <span className="h-1.5 w-1.5 rounded-full bg-amber-300" />
-              Демо-режим
+              Локальный реестр
             </div>
             <p className="mt-1.5 text-[11px] leading-4 text-slate-400">
-              Показаны примеры данных. Рабочая база пока не подключена.
+              Подключена база PostgreSQL. Вход выполнен как администратор.
             </p>
           </div>
           <div className="flex items-center gap-3 border-t border-white/[.08] pt-4">

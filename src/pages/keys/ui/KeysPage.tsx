@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
-import { Eye, EyeOff, FolderOpen, KeyRound, Search } from 'lucide-react'
+import { Archive, Eye, EyeOff, FolderOpen, KeyRound, Pencil, Search } from 'lucide-react'
 import type { Tablet, VipnetKey } from '../../../entities/asset'
 import { StatusBadge } from '../../../entities/asset'
-import { formatKeyDate, keyDateTimestamp, SortButton, StatCard } from '../../../shared/ui'
+import { formatKeyDate, keyDateTimestamp, Select, SortButton, StatCard } from '../../../shared/ui'
 
 export function KeysPage({
   keys,
@@ -10,12 +10,14 @@ export function KeysPage({
   search: globalSearch,
   onOpenTablet,
   onImport,
+  onEditKey,
 }: {
   keys: VipnetKey[]
   tablets: Tablet[]
   search: string
   onOpenTablet: (id: string) => void
   onImport: () => void
+  onEditKey: (keyId: string) => void
 }) {
   const [filter, setFilter] = useState('Все ключи')
   const [query, setQuery] = useState('')
@@ -87,7 +89,7 @@ export function KeysPage({
             <FolderOpen size={16} />
           </div>
           <div>
-            <h2 className="text-xs font-semibold text-ink">Пришли новые версии из министерства?</h2>
+            <h2 className="text-xs font-semibold text-ink">Есть новые версии ключей?</h2>
             <p className="mt-1 max-w-[590px] text-[10px] leading-4 text-muted">
               Выберите распакованную папку. Система сопоставит имена и предложит добавить версии с
               датой изменения файла.
@@ -138,19 +140,20 @@ export function KeysPage({
                 className="w-[115px] bg-transparent text-xs outline-none placeholder:text-slate-400"
               />
             </label>
-            <select
+            <Select
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
-              className="h-9 rounded-lg border border-line bg-white px-3 text-[10px] text-slate-600 outline-none"
+              containerClassName="w-auto"
+              className="h-9 rounded-lg border-line px-3 pr-8 text-[10px] text-slate-600"
             >
               <option>Все ключи</option>
               <option>Свободные</option>
               <option>Назначенные</option>
-            </select>
+            </Select>
           </div>
         </div>
         <div className="scrollbar-soft overflow-x-auto">
-          <table className="w-full min-w-[880px] text-left">
+          <table className="w-full min-w-[980px] text-left">
             <thead>
               <tr className="bg-[#fafbfd] text-[10px] font-semibold uppercase tracking-[.08em] text-slate-400">
                 <th className="px-5 py-3">
@@ -181,6 +184,7 @@ export function KeysPage({
                     onSort={sortBy}
                   />
                 </th>
+                <th className="px-4 py-3 text-right">Действия</th>
                 <th className="px-4 py-3">
                   <SortButton
                     label="Планшет"
@@ -208,6 +212,7 @@ export function KeysPage({
                   item={key}
                   tablet={tablets.find((t) => t.id === key.tabletId)}
                   onOpen={onOpenTablet}
+                  onEdit={onEditKey}
                 />
               ))}
             </tbody>
@@ -235,10 +240,12 @@ function KeyRow({
   item,
   tablet,
   onOpen,
+  onEdit,
 }: {
   item: VipnetKey
   tablet?: Tablet
   onOpen: (id: string) => void
+  onEdit: (id: string) => void
 }) {
   const [show, setShow] = useState(false)
   return (
@@ -294,6 +301,21 @@ function KeyRow({
         )}
       </td>
       <td className="px-4 py-3.5 text-[11px] text-slate-600">{tablet?.district || '—'}</td>
+      <td className="px-4 py-3.5 text-right">
+        <button
+          type="button"
+          aria-label={
+            item.status === 'Заменён'
+              ? 'Просмотреть архивную версию ключа'
+              : 'Редактировать версию ключа'
+          }
+          title={item.status === 'Заменён' ? 'Просмотреть' : 'Редактировать'}
+          onClick={() => onEdit(item.id)}
+          className="rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+        >
+          {item.status === 'Заменён' ? <Archive size={14} /> : <Pencil size={14} />}
+        </button>
+      </td>
     </tr>
   )
 }

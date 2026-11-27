@@ -75,7 +75,7 @@ export function OverviewPage({
           icon={<Users size={17} />}
           label="Сотрудников с планшетом"
           value={String(assigned)}
-          note={`из ${employees.length} в демо-реестре`}
+          note={`из ${employees.filter((employee) => employee.employmentStatus !== 'dismissed').length} действующих`}
           tone="violet"
           change="1 свободен"
         />
@@ -92,8 +92,8 @@ export function OverviewPage({
           icon={<CircleAlert size={17} />}
           label="Требуют внимания"
           value={String(
-            tablets.filter(
-              (item) => item.status === 'Требует внимания' || item.status === 'Неисправен',
+            tablets.filter((item) =>
+              ['Требует внимания', 'В ремонте', 'Неисправен'].includes(item.status),
             ).length,
           )}
           note="планшеты и доступы"
@@ -106,7 +106,9 @@ export function OverviewPage({
           <div className="flex items-center justify-between border-b border-line px-5 py-4">
             <div>
               <h3 className="text-sm font-semibold text-ink">Планшеты по подразделениям</h3>
-              <p className="mt-1 text-[11px] text-muted">Распределение устройств из демо-реестра</p>
+              <p className="mt-1 text-[11px] text-muted">
+                Распределение устройств по подразделениям
+              </p>
             </div>
             <button
               onClick={() => onNavigate('tablets')}

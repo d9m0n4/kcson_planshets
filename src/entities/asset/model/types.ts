@@ -1,17 +1,28 @@
-export type Status = 'Используется' | 'В резерве' | 'Требует внимания' | 'Неисправен'
+export type Status =
+  'Используется' | 'В резерве' | 'Требует внимания' | 'В ремонте' | 'Неисправен' | 'Списан'
 export type District = 'Яранск' | 'Кикнур' | 'Санчурск' | 'Тужа'
 export type WorkerType = 'Соцработник' | 'Помощник по уходу'
+export const TABLET_BRANDS = [
+  'Aquarius',
+  'Prestigio',
+  'Dexp',
+  'Blackview',
+  'Не определена',
+] as const
+export type TabletBrand = (typeof TABLET_BRANDS)[number]
 export type Tablet = {
   id: string
-  brand: 'Aquarius' | 'Prestigio'
+  brand: TabletBrand
   model: string
   serial: string
   inventory: string
   district: District
   workerId?: string
   status: Status
+  statusReason?: string
   pin: string
   keyId?: string
+  keyName?: string
   sim?: string
   changed: string
 }
@@ -21,6 +32,8 @@ export type Employee = {
   role: WorkerType
   district: District
   tabletId?: string
+  previousTabletId?: string
+  employmentStatus?: 'active' | 'dismissed'
 }
 export type VipnetKey = {
   id: string
@@ -29,6 +42,7 @@ export type VipnetKey = {
   generatedAt: string
   validUntil?: string
   sourceFile?: string
+  sourceFileMtime?: string
   status: 'Назначен' | 'Свободен' | 'Неисправен' | 'Заменён'
   tabletId?: string
 }
@@ -37,6 +51,7 @@ export type SystemAccount = {
   system: 'ЕАИС' | 'ЕИСДУ'
   login: string
   password: string
+  closed?: boolean
 }
 export type Change = {
   id: string

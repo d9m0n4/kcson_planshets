@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Menu, Plus, Search } from 'lucide-react'
+import { FileSpreadsheet, Menu, Plus, Search } from 'lucide-react'
 import type { PageId } from '../../app-sidebar'
 
 const heading: Record<PageId, { title: string; subtitle: string }> = {
@@ -15,12 +15,14 @@ export function PageHeader({
   search,
   onSearch,
   onAdd,
+  onImport,
   onMenu,
 }: {
   page: PageId
   search: string
   onSearch: (value: string) => void
   onAdd: () => void
+  onImport: () => void
   onMenu: () => void
 }) {
   const { title, subtitle } = heading[page]
@@ -51,11 +53,6 @@ export function PageHeader({
               <h1 className="truncate text-[19px] font-semibold tracking-[-.03em] text-ink">
                 {title}
               </h1>
-              {page === 'overview' && (
-                <span className="hidden rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700 sm:inline-flex">
-                  ДЕМО
-                </span>
-              )}
             </div>
             <p className="mt-0.5 hidden text-xs text-muted sm:block">{subtitle}</p>
           </div>
@@ -89,6 +86,15 @@ export function PageHeader({
                     ? 'Добавить сотрудника'
                     : 'Добавить планшет'}
               </span>
+            </button>
+          )}
+          {page !== 'history' && (
+            <button
+              onClick={onImport}
+              className="flex h-9 items-center gap-2 rounded-lg border border-line bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+            >
+              <FileSpreadsheet size={15} />
+              <span className="hidden sm:inline">Импорт Excel</span>
             </button>
           )}
         </div>

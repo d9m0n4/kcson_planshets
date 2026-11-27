@@ -1,16 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import {
-  Copy,
-  Eye,
-  EyeOff,
-  KeyRound,
-  Laptop,
-  MapPin,
-  Pencil,
-  Save,
-  UserRound,
-  X,
-} from 'lucide-react'
+import { KeyRound, Laptop, MapPin, Pencil, Save, UserRound, X } from 'lucide-react'
 import type {
   District,
   Employee,
@@ -19,8 +8,21 @@ import type {
   Tablet,
   VipnetKey,
 } from '../../../entities/asset'
-import { StatusBadge } from '../../../entities/asset'
-import { FormField } from '../../../shared/ui'
+import { StatusBadge, TABLET_BRANDS } from '../../../entities/asset'
+import {
+  Button,
+  CardSection,
+  ConfirmActionDialog,
+  Dialog,
+  DialogActions,
+  FormField,
+  InfoCard,
+  Input,
+  SectionHeading,
+  SecretValue,
+  Select,
+  Textarea,
+} from '../../../shared/ui'
 
 type Props = {
   tablet: Tablet
@@ -31,13 +33,14 @@ type Props = {
   history: PasswordHistory[]
   onClose: () => void
   onReplaceKey: () => void
-  onAssign: (employeeId?: string) => void
-  onSaveTablet: (tablet: Tablet) => void
+  onAssign: (employeeId?: string) => Promise<void>
+  onSaveTablet: (tablet: Tablet) => Promise<void>
   onChangePassword: (
     scope: 'tablet' | 'account',
     system: SystemAccount['system'] | undefined,
     value: string,
-  ) => void
+  ) => Promise<void>
+  onArchiveTablet: (reason: string) => Promise<void>
 }
 
 export function TabletDrawerV2({
@@ -52,6 +55,7 @@ export function TabletDrawerV2({
   onAssign,
   onSaveTablet,
   onChangePassword,
+  onArchiveTablet,
 }: Props) {
   const relatedAccounts = employee
     ? accounts.filter((account) => account.employeeId === employee.id)
@@ -61,6 +65,10 @@ export function TabletDrawerV2({
     system?: SystemAccount['system']
   }>()
   const [newPassword, setNewPassword] = useState('')
+  const [passwordError, setPasswordError] = useState('')
+  const [retireConfirmOpen, setRetireConfirmOpen] = useState(false)
+  const [archiveConfirmOpen, setArchiveConfirmOpen] = useState(false)
+  const [saveError, setSaveError] = useState('')
   const [assignOpen, setAssignOpen] = useState(false)
   const [selectedEmployee, setSelectedEmployee] = useState(employee?.id || '')
   const [editingDetails, setEditingDetails] = useState(false)
@@ -71,30 +79,46 @@ export function TabletDrawerV2({
     inventory: tablet.inventory,
     district: tablet.district,
     sim: tablet.sim || '',
+    status: tablet.status,
+    statusReason: tablet.statusReason || '',
   })
-  const savePassword = (event: FormEvent) => {
+  const savePassword = async (event: FormEvent) => {
     event.preventDefault()
     if (!editTarget || !newPassword.trim()) return
-    onChangePassword(editTarget.scope, editTarget.system, newPassword.trim())
-    setEditTarget(undefined)
-    setNewPassword('')
+    setPasswordError('')
+    try {
+      await onChangePassword(editTarget.scope, editTarget.system, newPassword.trim())
+      setEditTarget(undefined)
+      setNewPassword('')
+    } catch (error) {
+      setPasswordError(error instanceof Error ? error.message : 'Не удалось сохранить пароль.')
+    }
   }
   const oldPasswords = history.filter(
     (item) =>
       item.entityId === tablet.id || (employee && item.entityId.startsWith(`${employee.id}:`)),
   )
-  const saveDetails = (event: FormEvent) => {
+  const saveDetails = async (event: FormEvent) => {
     event.preventDefault()
-    onSaveTablet({
-      ...tablet,
-      ...details,
-      model: details.model.trim(),
-      serial: details.serial.trim(),
-      inventory: details.inventory.trim(),
-      sim: details.sim.trim() || undefined,
-      changed: 'только что',
-    })
-    setEditingDetails(false)
+    setSaveError('')
+    if (details.status === 'Списан' && tablet.status !== 'Списан') {
+      setRetireConfirmOpen(true)
+      return
+    }
+    try {
+      await onSaveTablet({
+        ...tablet,
+        ...details,
+        model: details.model.trim(),
+        serial: details.serial.trim(),
+        inventory: details.inventory.trim(),
+        sim: details.sim.trim() || undefined,
+        changed: 'только что',
+      })
+      setEditingDetails(false)
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Не удалось сохранить планшет.')
+    }
   }
 
   return (
@@ -135,7 +159,7 @@ export function TabletDrawerV2({
           </div>
           <section className="mt-6 rounded-xl border border-line p-4">
             <div className="mb-3 flex items-center justify-between">
-              <SectionTitle>Сведения об устройстве</SectionTitle>
+              <SectionHeading>Сведения об устройстве</SectionHeading>
               {!editingDetails && (
                 <button
                   onClick={() => {
@@ -146,6 +170,8 @@ export function TabletDrawerV2({
                       inventory: tablet.inventory,
                       district: tablet.district,
                       sim: tablet.sim || '',
+                      status: tablet.status,
+                      statusReason: tablet.statusReason || '',
                     })
                     setEditingDetails(true)
                   }}
@@ -160,7 +186,7 @@ export function TabletDrawerV2({
               <form onSubmit={saveDetails} className="space-y-3">
                 <div className="grid grid-cols-2 gap-3">
                   <FormField label="Марка">
-                    <select
+                    <Select
                       value={details.brand}
                       onChange={(event) =>
                         setDetails((current) => ({
@@ -168,44 +194,40 @@ export function TabletDrawerV2({
                           brand: event.target.value as Tablet['brand'],
                         }))
                       }
-                      className={fieldInput}
                     >
-                      <option>Aquarius</option>
-                      <option>Prestigio</option>
-                    </select>
+                      {TABLET_BRANDS.map((option) => (
+                        <option key={option}>{option}</option>
+                      ))}
+                    </Select>
                   </FormField>
                   <FormField label="Модель">
-                    <input
+                    <Input
                       required
                       value={details.model}
                       onChange={(event) =>
                         setDetails((current) => ({ ...current, model: event.target.value }))
                       }
-                      className={fieldInput}
                     />
                   </FormField>
                   <FormField label="Серийный номер">
-                    <input
-                      required
+                    <Input
                       value={details.serial}
                       onChange={(event) =>
                         setDetails((current) => ({ ...current, serial: event.target.value }))
                       }
-                      className={fieldInput}
                     />
                   </FormField>
                   <FormField label="Инвентарный номер">
-                    <input
+                    <Input
                       required
                       value={details.inventory}
                       onChange={(event) =>
                         setDetails((current) => ({ ...current, inventory: event.target.value }))
                       }
-                      className={fieldInput}
                     />
                   </FormField>
                   <FormField label="Подразделение">
-                    <select
+                    <Select
                       value={details.district}
                       onChange={(event) =>
                         setDetails((current) => ({
@@ -213,22 +235,64 @@ export function TabletDrawerV2({
                           district: event.target.value as District,
                         }))
                       }
-                      className={fieldInput}
                     >
                       {['Яранск', 'Кикнур', 'Санчурск', 'Тужа'].map((district) => (
                         <option key={district}>{district}</option>
                       ))}
-                    </select>
+                    </Select>
                   </FormField>
                   <FormField label="SIM-карта">
-                    <input
+                    <Input
                       value={details.sim}
                       onChange={(event) =>
                         setDetails((current) => ({ ...current, sim: event.target.value }))
                       }
-                      className={fieldInput}
                     />
                   </FormField>
+                  <FormField label="Состояние">
+                    <Select
+                      value={details.status}
+                      onChange={(event) =>
+                        setDetails((current) => ({
+                          ...current,
+                          status: event.target.value as Tablet['status'],
+                        }))
+                      }
+                      disabled={tablet.status === 'Списан'}
+                    >
+                      {[
+                        'Используется',
+                        'В резерве',
+                        'Требует внимания',
+                        'В ремонте',
+                        'Неисправен',
+                        'Списан',
+                      ].map((status) => (
+                        <option key={status}>{status}</option>
+                      ))}
+                    </Select>
+                  </FormField>
+                  {details.status !== tablet.status && (
+                    <FormField
+                      label={
+                        details.status === 'Списан'
+                          ? 'Причина списания'
+                          : 'Причина изменения состояния'
+                      }
+                    >
+                      <Textarea
+                        required={details.status === 'Списан' || details.status === 'В ремонте'}
+                        value={details.statusReason}
+                        onChange={(event) =>
+                          setDetails((current) => ({
+                            ...current,
+                            statusReason: event.target.value,
+                          }))
+                        }
+                        rows={2}
+                      />
+                    </FormField>
+                  )}
                 </div>
                 <div className="flex justify-end gap-2">
                   <button
@@ -243,13 +307,18 @@ export function TabletDrawerV2({
                     Сохранить
                   </button>
                 </div>
+                {saveError && (
+                  <p role="alert" className="mt-2 text-sm text-rose-700">
+                    {saveError}
+                  </p>
+                )}
               </form>
             ) : (
               <div className="grid grid-cols-2 gap-3">
-                <Info label="Инвентарный номер" value={tablet.inventory} />
-                <Info label="Подразделение" value={tablet.district} />
-                <Info label="Марка" value={tablet.brand} />
-                <Info label="SIM-карта" value={tablet.sim || 'Не указана'} />
+                <InfoCard label="Инвентарный номер" value={tablet.inventory} />
+                <InfoCard label="Подразделение" value={tablet.district} />
+                <InfoCard label="Марка" value={tablet.brand} />
+                <InfoCard label="SIM-карта" value={tablet.sim || 'Не указана'} />
               </div>
             )}
           </section>
@@ -281,16 +350,20 @@ export function TabletDrawerV2({
               <p className="text-xs text-muted">Планшет сейчас свободен</p>
             )}
           </section>
-          <CredentialSection
+          <CardSection
             title="Доступ к устройству"
-            button="Изменить пароль"
-            onAction={() => setEditTarget({ scope: 'tablet' })}
+            className="mt-5"
+            action={
+              <Button variant="ghost" onClick={() => setEditTarget({ scope: 'tablet' })}>
+                Изменить пароль
+              </Button>
+            }
           >
-            <Secret label="Текущий пароль планшета" value={tablet.pin || 'Не задан'} />
-          </CredentialSection>
+            <SecretValue label="Текущий пароль планшета" value={tablet.pin || 'Не задан'} />
+          </CardSection>
           <section className="mt-5">
             <div className="flex items-center justify-between">
-              <SectionTitle>VipNet</SectionTitle>
+              <SectionHeading>VipNet</SectionHeading>
               <button
                 onClick={onReplaceKey}
                 className="text-[11px] font-semibold text-brand-600 hover:text-brand-700"
@@ -310,7 +383,7 @@ export function TabletDrawerV2({
                     </div>
                     <StatusBadge value={keyItem.status} />
                   </div>
-                  <Secret label="Ключевая фраза" value={keyItem.password} />
+                  <SecretValue label="Ключевая фраза" value={keyItem.password} />
                 </>
               ) : (
                 <p className="text-xs text-muted">Ключ не назначен</p>
@@ -318,7 +391,7 @@ export function TabletDrawerV2({
             </div>
           </section>
           <section className="mt-5">
-            <SectionTitle>Учётные записи сотрудника</SectionTitle>
+            <SectionHeading>Учётные записи сотрудника</SectionHeading>
             {employee && relatedAccounts.length ? (
               <div className="mt-2 space-y-2">
                 {relatedAccounts.map((account) => (
@@ -334,7 +407,7 @@ export function TabletDrawerV2({
                     </div>
                     <div className="text-[10px] text-muted">Логин</div>
                     <div className="mb-3 mt-1 font-mono text-xs text-ink">{account.login}</div>
-                    <Secret label="Текущий пароль" value={account.password} />
+                    <SecretValue label="Текущий пароль" value={account.password} />
                   </div>
                 ))}
               </div>
@@ -345,12 +418,12 @@ export function TabletDrawerV2({
             )}
           </section>
           <section className="mt-5">
-            <SectionTitle>Предыдущие пароли</SectionTitle>
+            <SectionHeading>Предыдущие пароли</SectionHeading>
             <div className="mt-2 space-y-2">
               {oldPasswords.length ? (
                 oldPasswords.map((item) => (
                   <div key={item.id} className="rounded-xl border border-line px-4 py-3">
-                    <Secret label={`${item.label} · ${item.date}`} value={item.previous} />
+                    <SecretValue label={`${item.label} · ${item.date}`} value={item.previous} />
                   </div>
                 ))
               ) : (
@@ -364,12 +437,19 @@ export function TabletDrawerV2({
             <MapPin size={12} />
             Последнее изменение: {tablet.changed}
           </div>
+          {tablet.status !== 'Списан' && (
+            <div className="mt-5 flex justify-end border-t border-slate-100 pt-4">
+              <Button variant="danger" onClick={() => setArchiveConfirmOpen(true)}>
+                Удалить из активного реестра
+              </Button>
+            </div>
+          )}
         </div>
       </section>
       {editTarget && (
         <Dialog
           title="Изменить пароль"
-          subtitle="Предыдущий пароль останется доступен в истории карточки."
+          description="Предыдущий пароль останется доступен в истории карточки."
           onClose={() => setEditTarget(undefined)}
         >
           <form onSubmit={savePassword}>
@@ -377,30 +457,33 @@ export function TabletDrawerV2({
               {editTarget.scope === 'tablet'
                 ? 'Новый пароль планшета'
                 : `Новый пароль ${editTarget.system}`}
-              <input
+              <Input
                 autoFocus
                 required
                 value={newPassword}
                 onChange={(event) => setNewPassword(event.target.value)}
-                className="mt-1.5 h-10 w-full rounded-lg border border-line px-3 text-xs outline-none focus:border-brand-500"
               />
             </label>
             <DialogActions onCancel={() => setEditTarget(undefined)} label="Сохранить пароль" />
+            {passwordError && (
+              <p role="alert" className="mt-3 text-sm text-rose-700">
+                {passwordError}
+              </p>
+            )}
           </form>
         </Dialog>
       )}
       {assignOpen && (
         <Dialog
           title="Выдать планшет"
-          subtitle="У сотрудника может быть только один планшет."
+          description="У сотрудника может быть только один планшет."
           onClose={() => setAssignOpen(false)}
         >
           <label className="block text-[11px] font-medium text-slate-600">
             Сотрудник
-            <select
+            <Select
               value={selectedEmployee}
               onChange={(event) => setSelectedEmployee(event.target.value)}
-              className="mt-1.5 h-10 w-full rounded-lg border border-line bg-white px-3 text-xs outline-none focus:border-brand-500"
             >
               <option value="">Не выдавать сотруднику</option>
               {employees.map((person) => (
@@ -408,153 +491,48 @@ export function TabletDrawerV2({
                   {person.name} · {person.district}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <DialogActions
             onCancel={() => setAssignOpen(false)}
             label="Сохранить выдачу"
-            onSave={() => {
-              onAssign(selectedEmployee || undefined)
-              setAssignOpen(false)
+            onSave={async () => {
+              try {
+                await onAssign(selectedEmployee || undefined)
+                setAssignOpen(false)
+              } catch {
+                // Keep the dialog open so the administrator can correct the assignment.
+              }
             }}
           />
         </Dialog>
       )}
-    </div>
-  )
-}
-
-function Secret({ value, label }: { value: string; label: string }) {
-  const [visible, setVisible] = useState(false)
-  const [copied, setCopied] = useState(false)
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(value)
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 1200)
-    } catch {
-      setCopied(false)
-    }
-  }
-  return (
-    <div className="flex min-w-0 items-center gap-2">
-      <div className="min-w-0 flex-1">
-        <div className="text-[10px] text-muted">{label}</div>
-        <div className="mt-1 truncate font-mono text-[12px] text-ink">
-          {visible ? value : '••••••••••'}
-        </div>
-      </div>
-      <button
-        onClick={() => setVisible(!visible)}
-        aria-label={visible ? 'Скрыть' : 'Показать'}
-        className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100"
-      >
-        {visible ? <EyeOff size={14} /> : <Eye size={14} />}
-      </button>
-      <button
-        onClick={copy}
-        aria-label="Скопировать"
-        className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100"
-      >
-        {copied ? <span className="text-[10px] text-emerald-600">✓</span> : <Copy size={14} />}
-      </button>
-    </div>
-  )
-}
-function Info({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-xl bg-[#f7f9fc] px-3.5 py-3">
-      <div className="text-[10px] text-muted">{label}</div>
-      <div className="mt-1.5 truncate text-xs font-medium text-ink">{value}</div>
-    </div>
-  )
-}
-const fieldInput =
-  'mt-1 h-9 w-full rounded-lg border border-line bg-white px-2.5 text-[11px] text-ink outline-none focus:border-brand-500'
-function SectionTitle({ children }: { children: React.ReactNode }) {
-  return <h3 className="text-xs font-semibold text-ink">{children}</h3>
-}
-function CredentialSection({
-  title,
-  button,
-  onAction,
-  children,
-}: {
-  title: string
-  button: string
-  onAction: () => void
-  children: React.ReactNode
-}) {
-  return (
-    <section className="mt-5">
-      <div className="flex items-center justify-between">
-        <SectionTitle>{title}</SectionTitle>
-        <button onClick={onAction} className="text-[10px] font-semibold text-brand-600">
-          {button}
-        </button>
-      </div>
-      <div className="mt-2 rounded-xl border border-line px-4 py-3">{children}</div>
-    </section>
-  )
-}
-function Dialog({
-  title,
-  subtitle,
-  onClose,
-  children,
-}: {
-  title: string
-  subtitle: string
-  onClose: () => void
-  children: React.ReactNode
-}) {
-  return (
-    <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/35 p-4"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose()
-      }}
-    >
-      <div className="w-full max-w-[400px] rounded-2xl bg-white p-6 shadow-2xl">
-        <div className="flex items-start justify-between">
-          <div>
-            <h3 className="text-base font-semibold text-ink">{title}</h3>
-            <p className="mt-1 text-xs text-muted">{subtitle}</p>
-          </div>
-          <button onClick={onClose} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100">
-            <X size={16} />
-          </button>
-        </div>
-        <div className="mt-5">{children}</div>
-      </div>
-    </div>
-  )
-}
-function DialogActions({
-  onCancel,
-  label,
-  onSave,
-}: {
-  onCancel: () => void
-  label: string
-  onSave?: () => void
-}) {
-  return (
-    <div className="mt-5 flex justify-end gap-2">
-      <button
-        type="button"
-        onClick={onCancel}
-        className="h-9 rounded-lg border border-line px-3 text-xs text-slate-600"
-      >
-        Отмена
-      </button>
-      <button
-        type={onSave ? 'button' : 'submit'}
-        onClick={onSave}
-        className="h-9 rounded-lg bg-brand-600 px-4 text-xs font-semibold text-white"
-      >
-        {label}
-      </button>
+      {retireConfirmOpen && (
+        <ConfirmActionDialog
+          title="Списать планшет"
+          description="Планшет будет убран из действующего списка. Его выдача и VipNet-назначение закроются, история останется."
+          phrase="СПИСАТЬ"
+          confirmLabel="Подтвердить списание"
+          reasonLabel="Причина списания"
+          onClose={() => setRetireConfirmOpen(false)}
+          onConfirm={async (reason) => {
+            await onSaveTablet({ ...tablet, ...details, status: 'Списан', statusReason: reason })
+            setEditingDetails(false)
+            setRetireConfirmOpen(false)
+          }}
+        />
+      )}
+      {archiveConfirmOpen && (
+        <ConfirmActionDialog
+          title="Удалить планшет из активного списка"
+          description={`${tablet.brand} ${tablet.model} будет списан; история выдач и паролей сохранится.`}
+          phrase="УДАЛИТЬ"
+          confirmLabel="Списать и архивировать"
+          reasonLabel="Причина списания"
+          onClose={() => setArchiveConfirmOpen(false)}
+          onConfirm={onArchiveTablet}
+        />
+      )}
     </div>
   )
 }

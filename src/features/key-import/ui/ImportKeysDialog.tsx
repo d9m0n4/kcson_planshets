@@ -13,11 +13,13 @@ export function ImportKeysDialog({
 }: {
   keys: VipnetKey[]
   onClose: () => void
-  onImport: (versions: VipnetKey[]) => void
+  onImport: (versions: VipnetKey[]) => Promise<void>
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [files, setFiles] = useState<FileVersion[]>([])
   const [folderName, setFolderName] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
 
   const candidates = useMemo<Candidate[]>(() => {
     const grouped = new Map<string, FileVersion>()
@@ -59,18 +61,31 @@ export function ImportKeysDialog({
     setFolderName(firstPath?.split('/')[0] || 'Выбранная папка')
   }
 
-  const importVersions = () => {
+  const importVersions = async () => {
     const versions = candidates
       .filter((candidate) => candidate.state === 'new' && candidate.match)
       .map((candidate, index) => ({
         id: `folder-${Date.now()}-${index}`,
         name: candidate.match!.name,
         password: candidate.match!.password,
-        generatedAt: candidate.modifiedAt,
+        generatedAt: candidate.modifiedAt.slice(0, 10),
         sourceFile: candidate.relativePath,
+        sourceFileMtime: candidate.modifiedAt,
         status: 'Свободен' as const,
       }))
-    onImport(versions)
+    setBusy(true)
+    setError('')
+    try {
+      await onImport(versions)
+    } catch (importError) {
+      setError(
+        importError instanceof Error
+          ? importError.message
+          : 'Не удалось импортировать версии ключей.',
+      )
+    } finally {
+      setBusy(false)
+    }
   }
   const newerCount = candidates.filter((item) => item.state === 'new').length
 
@@ -208,10 +223,17 @@ export function ImportKeysDialog({
           )}
         </div>
         <div className="flex items-center justify-between gap-3 border-t border-line bg-white px-6 py-4">
-          <p className="text-[9px] leading-4 text-muted">
-            Каждая новая дата сохранится отдельной версией. Существующие назначения ключей останутся
-            без изменений.
-          </p>
+          <div>
+            <p className="text-[9px] leading-4 text-muted">
+              Каждая новая дата сохранится отдельной версией. Существующие назначения ключей
+              останутся без изменений.
+            </p>
+            {error && (
+              <p role="alert" className="mt-1 text-xs text-rose-700">
+                {error}
+              </p>
+            )}
+          </div>
           <div className="flex shrink-0 gap-2">
             <button
               onClick={onClose}
@@ -220,11 +242,11 @@ export function ImportKeysDialog({
               Отмена
             </button>
             <button
-              disabled={!newerCount}
+              disabled={!newerCount || busy}
               onClick={importVersions}
               className="h-9 rounded-lg bg-brand-600 px-3.5 text-[11px] font-semibold text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-slate-300"
             >
-              Импортировать {newerCount || ''}
+              {busy ? 'Сохранение…' : `Импортировать ${newerCount || ''}`}
             </button>
           </div>
         </div>
