@@ -56,9 +56,7 @@ export function OverviewPage({
               year: 'numeric',
             }).format(new Date())}
           </p>
-          <h2 className="mt-1.5 text-xl font-semibold tracking-[-.035em] text-ink">
-            Доброе утро, администратор
-          </h2>
+          <h2 className="mt-1.5 text-xl font-semibold  text-ink">Доброе утро, администратор</h2>
           <p className="mt-1 text-xs text-muted">Сводка по планшетам и доступам организации.</p>
         </div>
         <Button
@@ -108,15 +106,10 @@ export function OverviewPage({
           change="1 неисправен"
         />
       </div>
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.45fr_1fr]">
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <section className="overflow-hidden rounded-2xl border border-line bg-white shadow-panel">
-          <div className="flex items-center justify-between border-b border-line px-5 py-4">
-            <div>
-              <h3 className="text-sm font-semibold text-ink">Планшеты по подразделениям</h3>
-              <p className="mt-1 text-[11px] text-muted">
-                Распределение устройств по подразделениям
-              </p>
-            </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-4">
+            <h3 className="text-sm font-semibold text-ink">Планшеты по подразделениям</h3>
             <Button
               variant="ghost"
               onClick={() => onNavigate('tablets')}
@@ -128,10 +121,12 @@ export function OverviewPage({
           <div className="grid grid-cols-2 gap-3 p-5 sm:grid-cols-4">
             {byTown.map(({ town, count }, i) => (
               <div key={town} className="rounded-xl bg-[#f7f9fc] p-3.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-medium text-slate-600">{town}</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="min-w-0 break-words text-[11px] font-medium text-slate-600">
+                    {town}
+                  </span>
                   <span
-                    className={`h-2 w-2 rounded-full ${['bg-blue-500', 'bg-violet-500', 'bg-teal-500', 'bg-amber-500'][i]}`}
+                    className={`h-2 w-2 shrink-0 rounded-full ${['bg-blue-500', 'bg-violet-500', 'bg-teal-500', 'bg-amber-500'][i]}`}
                   />
                 </div>
                 <div className="mt-4 text-xl font-semibold tracking-tight text-ink">{count}</div>
@@ -177,7 +172,7 @@ export function OverviewPage({
                         {tablet.serial}
                       </span>
                     </span>
-                    <span className="hidden text-[10px] text-slate-500 sm:block">
+                    <span className="hidden max-w-[35%] truncate text-[10px] text-slate-500 sm:block">
                       {person?.name || TABLET_STATUS.RESERVE}
                     </span>
                     <TabletStatusBadge value={tablet.status} />
@@ -239,7 +234,7 @@ export function OverviewPage({
             </div>
           </section>
           <section className="rounded-2xl border border-line bg-white shadow-panel">
-            <div className="flex items-center justify-between border-b border-line px-5 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-4">
               <div>
                 <h3 className="text-sm font-semibold text-ink">Последние изменения</h3>
                 <p className="mt-1 text-[11px] text-muted">История учётных данных и выдач</p>
@@ -267,10 +262,12 @@ export function OverviewPage({
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-[11px] font-medium text-ink">{change.title}</div>
+                    <div className="break-words text-[11px] font-medium text-ink">
+                      {change.title}
+                    </div>
                     <div className="mt-0.5 truncate text-[10px] text-muted">{change.detail}</div>
+                    <span className="mt-1 block text-[9px] text-slate-400">{change.date}</span>
                   </div>
-                  <span className="whitespace-nowrap text-[9px] text-slate-400">{change.date}</span>
                 </div>
               ))}
             </div>

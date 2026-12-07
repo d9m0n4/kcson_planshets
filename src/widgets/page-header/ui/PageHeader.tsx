@@ -11,6 +11,10 @@ const heading: Record<PageId, { title: string; subtitle: string }> = {
   history: { title: 'История изменений', subtitle: 'Журнал паролей, выдач и замен ключей' },
 }
 
+const searchLabel = 'Поиск по реестру'
+const platform = globalThis.navigator?.platform || globalThis.navigator?.userAgent || ''
+const searchShortcut = /Mac|iPhone|iPad|iPod/i.test(platform) ? '⌘ K' : 'Ctrl K'
+
 export function PageHeader({
   page,
   search,
@@ -30,9 +34,19 @@ export function PageHeader({
   const searchInput = useRef<HTMLInputElement>(null)
   useEffect(() => {
     const onShortcut = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      const isSearchKey = event.code === 'KeyK' || event.key.toLowerCase() === 'k'
+      const input = searchInput.current
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        !event.altKey &&
+        !event.shiftKey &&
+        !event.isComposing &&
+        isSearchKey &&
+        input &&
+        input.getClientRects().length > 0
+      ) {
         event.preventDefault()
-        searchInput.current?.focus()
+        input.focus()
       }
     }
     window.addEventListener('keydown', onShortcut)
@@ -68,12 +82,17 @@ export function PageHeader({
                 ref={searchInput}
                 value={search}
                 onChange={(e) => onSearch(e.target.value)}
-                placeholder="Поиск по реестру"
-                className="w-full bg-transparent text-xs outline-none placeholder:text-slate-400"
+                aria-label={searchLabel}
+                aria-keyshortcuts="Control+K Meta+K"
+                placeholder={searchLabel}
+                className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-slate-400"
               />
-              <span className="rounded border border-slate-200 bg-white px-1 text-[9px] text-slate-400">
-                ⌘ K
-              </span>
+              <kbd
+                aria-hidden="true"
+                className="shrink-0 whitespace-nowrap rounded border border-slate-200 bg-white px-1 py-0.5 text-[9px] text-slate-500"
+              >
+                {searchShortcut}
+              </kbd>
             </label>
           )}
           {page !== 'overview' && page !== 'history' && (

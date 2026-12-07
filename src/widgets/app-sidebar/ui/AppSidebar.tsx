@@ -7,6 +7,7 @@ import {
   KeyRound,
   LayoutDashboard,
   Laptop,
+  LogOut,
   MapPin,
   Users,
   X,
@@ -27,6 +28,7 @@ export function AppSidebar({
   onChange,
   open,
   onClose,
+  onLogout,
   onSelectDistrict,
   tabletCount,
   availableKeyCount,
@@ -35,6 +37,7 @@ export function AppSidebar({
   onChange: (page: PageId) => void
   open: boolean
   onClose: () => void
+  onLogout: () => void
   onSelectDistrict: (district: string) => void
   tabletCount: number
   availableKeyCount: number
@@ -52,9 +55,9 @@ export function AppSidebar({
         />
       )}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-[258px] flex-col bg-[#17243a] text-white transition-transform duration-200 lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}
+        className={`fixed inset-y-0 left-0 z-40 flex w-[258px] flex-col overflow-y-auto bg-[#17243a] text-white transition-transform duration-200 lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}
       >
-        <div className="flex h-[76px] items-center justify-between px-6">
+        <div className="flex h-[76px] shrink-0 items-center justify-between px-6">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500 text-white shadow-lg shadow-blue-950/30">
               <Command size={18} strokeWidth={2.2} />
@@ -155,7 +158,7 @@ export function AppSidebar({
             </div>
           )}
         </div>
-        <div className="mt-auto px-4 pb-4">
+        <div className="mt-auto px-4 pb-4 pt-4">
           <div className="mb-4 rounded-xl border border-amber-300/10 bg-amber-300/[.07] p-3.5">
             <div className="flex items-center gap-2 text-xs font-medium text-amber-100">
               <span className="h-1.5 w-1.5 rounded-full bg-amber-300" />
@@ -165,14 +168,22 @@ export function AppSidebar({
               Подключена база PostgreSQL. Вход выполнен как администратор.
             </p>
           </div>
-          <div className="flex items-center gap-3 border-t border-white/[.08] pt-4">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#dce9ff] text-xs font-bold text-[#3567c4]">
+          <div className="flex items-center gap-2 border-t border-white/[.08] pt-4">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#dce9ff] text-xs font-bold text-[#3567c4]">
               АД
             </div>
             <div className="min-w-0 flex-1">
               <div className="truncate text-xs font-medium text-slate-100">Администратор</div>
               <div className="mt-0.5 text-[10px] text-slate-400">Управление реестром</div>
             </div>
+            <Button
+              variant="unstyled"
+              onClick={onLogout}
+              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 hover:text-white focus-visible:ring-offset-[#17243a]"
+            >
+              <LogOut size={14} aria-hidden="true" />
+              Выйти
+            </Button>
           </div>
         </div>
       </aside>

@@ -8,7 +8,9 @@ import {
   TABLET_STATUSES,
   type Tablet,
 } from '../../../entities/tablet'
+import { handleError } from '../../../shared/lib/errors'
 import { Button, Select, SortButton, StatCard } from '../../../shared/ui'
+import { exportTabletsXlsx } from '../model/exportTabletsXlsx'
 import { TabletRow } from './TabletRow'
 
 type TabletSortField = 'device' | 'serial' | 'employee' | 'district' | 'key' | 'status'
@@ -31,6 +33,7 @@ export function TabletsPage({
   const [brand, setBrand] = useState('Все марки')
   const [status, setStatus] = useState('Все состояния')
   const [query, setQuery] = useState('')
+  const [exporting, setExporting] = useState(false)
   const [sort, setSort] = useState<{ field: TabletSortField; direction: 'asc' | 'desc' }>({
     field: 'device',
     direction: 'asc',
@@ -105,37 +108,15 @@ export function TabletsPage({
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize))
   const currentPage = Math.min(page, pageCount - 1)
   const pageItems = filtered.slice(currentPage * pageSize, currentPage * pageSize + pageSize)
-  const exportCsv = () => {
-    const escape = (value: string) => `"${value.replaceAll('"', '""')}"`
-    const rows = [
-      [
-        'Марка',
-        'Модель',
-        'Серийный номер',
-        'Инвентарный номер',
-        'Сотрудник',
-        'Подразделение',
-        'VipNet',
-        'Состояние',
-      ],
-      ...filtered.map((item) => [
-        item.brand,
-        item.model,
-        item.serial,
-        item.inventory,
-        employees.find((person) => person.id === item.workerId)?.name || '',
-        item.district,
-        item.keyName || '',
-        item.status,
-      ]),
-    ]
-    const csv = `\uFEFF${rows.map((row) => row.map(escape).join(';')).join('\r\n')}`
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = 'реестр-планшетов.csv'
-    link.click()
-    URL.revokeObjectURL(url)
+  const exportExcel = async () => {
+    setExporting(true)
+    try {
+      await exportTabletsXlsx(filtered, employees)
+    } catch {
+      handleError('TABLET_EXPORT_FAILED')
+    } finally {
+      setExporting(false)
+    }
   }
   return (
     <div className="space-y-5">
@@ -191,12 +172,13 @@ export function TabletsPage({
             />
             <Button
               variant="secondary"
-              title="Экспорт отфильтрованных записей в CSV"
-              onClick={exportCsv}
+              title="Экспорт отфильтрованных записей в Excel по подразделениям"
+              disabled={exporting}
+              onClick={exportExcel}
               className="h-9 rounded-lg px-3 text-[11px] font-medium"
             >
               <Download size={13} />
-              Экспорт
+              {exporting ? 'Подготовка…' : 'Экспорт Excel'}
             </Button>
           </div>
         </div>
