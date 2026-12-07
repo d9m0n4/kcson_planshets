@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Archive, Save } from 'lucide-react'
-import type { PasswordHistory, VipnetKey } from '../../../entities/asset'
+import type { CredentialHistoryEntry } from '../../../entities/credential-history'
+import { VIPNET_KEY_STATUS, type VipnetKey } from '../../../entities/vipnet-key'
 import {
   Button,
   ConfirmActionDialog,
@@ -9,6 +10,7 @@ import {
   Input,
   SecretValue,
 } from '../../../shared/ui'
+import { handleError } from '../../../shared/lib/errors'
 
 export function KeyDetailsDialog({
   item,
@@ -18,7 +20,7 @@ export function KeyDetailsDialog({
   onArchive,
 }: {
   item: VipnetKey
-  history: PasswordHistory[]
+  history: CredentialHistoryEntry[]
   onClose: () => void
   onSave: (updated: VipnetKey) => Promise<void>
   onArchive: (item: VipnetKey, reason: string) => Promise<void>
@@ -28,15 +30,13 @@ export function KeyDetailsDialog({
   const [validUntil, setValidUntil] = useState(item.validUntil || '')
   const [password, setPassword] = useState(item.password)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
   const [archiveOpen, setArchiveOpen] = useState(false)
-  const archived = item.status === 'Заменён'
+  const archived = item.status === VIPNET_KEY_STATUS.REPLACED
   const previousPasswords = history.filter((entry) => entry.entityId === item.id)
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     setBusy(true)
-    setError('')
     try {
       await onSave({
         ...item,
@@ -46,7 +46,7 @@ export function KeyDetailsDialog({
         password,
       })
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : 'Не удалось сохранить ключ.')
+      handleError(saveError)
     } finally {
       setBusy(false)
     }
@@ -109,11 +109,6 @@ export function KeyDetailsDialog({
           {archived && (
             <p className="rounded-md bg-slate-100 px-3 py-2 text-xs text-slate-600">
               Архивная версия доступна только для просмотра.
-            </p>
-          )}
-          {error && (
-            <p role="alert" className="text-sm text-rose-700">
-              {error}
             </p>
           )}
           <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-4">

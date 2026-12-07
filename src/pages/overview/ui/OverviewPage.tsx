@@ -9,9 +9,17 @@ import {
   ShieldCheck,
   Users,
 } from 'lucide-react'
-import type { Tablet, VipnetKey, Employee, Change } from '../../../entities/asset'
-import { StatusBadge } from '../../../entities/asset'
-import { BrandMark } from '../../../shared/ui'
+import { DISTRICTS } from '../../../entities/department'
+import { EMPLOYMENT_STATUS, type Employee } from '../../../entities/employee'
+import type { AuditEntry } from '../../../entities/audit-entry'
+import {
+  TABLET_STATUS,
+  TABLET_STATUSES_NEED_ATTENTION,
+  TabletStatusBadge,
+  type Tablet,
+} from '../../../entities/tablet'
+import { VIPNET_KEY_STATUS, type VipnetKey } from '../../../entities/vipnet-key'
+import { BrandMark, Button } from '../../../shared/ui'
 
 export function OverviewPage({
   tablets,
@@ -25,14 +33,14 @@ export function OverviewPage({
   tablets: Tablet[]
   employees: Employee[]
   keys: VipnetKey[]
-  changes: Change[]
+  changes: AuditEntry[]
   onOpenTablet: (id: string) => void
   onNavigate: (page: 'tablets' | 'keys' | 'employees' | 'history') => void
   onAddTablet: () => void
 }) {
   const assigned = tablets.filter((item) => item.workerId).length
-  const available = keys.filter((item) => item.status === 'Свободен').length
-  const byTown = ['Яранск', 'Кикнур', 'Санчурск', 'Тужа'].map((town) => ({
+  const available = keys.filter((item) => item.status === VIPNET_KEY_STATUS.AVAILABLE).length
+  const byTown = DISTRICTS.map((town) => ({
     town,
     count: tablets.filter((item) => item.district === town).length,
   }))
@@ -53,13 +61,14 @@ export function OverviewPage({
           </h2>
           <p className="mt-1 text-xs text-muted">Сводка по планшетам и доступам организации.</p>
         </div>
-        <button
+        <Button
+          variant="secondary"
           onClick={onAddTablet}
-          className="inline-flex h-9 items-center justify-center gap-2 self-start rounded-lg border border-line bg-white px-3 text-xs font-semibold text-slate-600 shadow-sm hover:bg-slate-50 sm:self-auto"
+          className="h-9 self-start rounded-lg px-3 text-xs font-semibold shadow-sm sm:self-auto"
         >
           <Plus size={15} />
           Новое устройство
-        </button>
+        </Button>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Metric
@@ -75,7 +84,7 @@ export function OverviewPage({
           icon={<Users size={17} />}
           label="Сотрудников с планшетом"
           value={String(assigned)}
-          note={`из ${employees.filter((employee) => employee.employmentStatus !== 'dismissed').length} действующих`}
+          note={`из ${employees.filter((employee) => employee.employmentStatus !== EMPLOYMENT_STATUS.DISMISSED).length} действующих`}
           tone="violet"
           change="1 свободен"
         />
@@ -83,7 +92,7 @@ export function OverviewPage({
           icon={<KeyRound size={17} />}
           label="Свободных VipNet-ключей"
           value={String(available)}
-          note={`${keys.filter((item) => item.status === 'Назначен').length} сейчас назначено`}
+          note={`${keys.filter((item) => item.status === VIPNET_KEY_STATUS.ASSIGNED).length} сейчас назначено`}
           tone="green"
           change="хватит для замены"
           up
@@ -92,9 +101,7 @@ export function OverviewPage({
           icon={<CircleAlert size={17} />}
           label="Требуют внимания"
           value={String(
-            tablets.filter((item) =>
-              ['Требует внимания', 'В ремонте', 'Неисправен'].includes(item.status),
-            ).length,
+            tablets.filter((item) => TABLET_STATUSES_NEED_ATTENTION.includes(item.status)).length,
           )}
           note="планшеты и доступы"
           tone="amber"
@@ -110,12 +117,13 @@ export function OverviewPage({
                 Распределение устройств по подразделениям
               </p>
             </div>
-            <button
+            <Button
+              variant="ghost"
               onClick={() => onNavigate('tablets')}
-              className="flex items-center gap-1 text-[11px] font-semibold text-brand-600 hover:text-brand-700"
+              className="h-auto gap-1 rounded-none p-0 text-[11px] font-semibold text-brand-600 hover:bg-transparent hover:text-brand-700"
             >
               Все планшеты <ArrowRight size={13} />
-            </button>
+            </Button>
           </div>
           <div className="grid grid-cols-2 gap-3 p-5 sm:grid-cols-4">
             {byTown.map(({ town, count }, i) => (
@@ -142,21 +150,23 @@ export function OverviewPage({
           <div className="border-t border-line px-5 py-4">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="text-xs font-semibold text-ink">Недавно обновлялись</h3>
-              <button
+              <Button
+                variant="ghost"
                 onClick={() => onNavigate('tablets')}
-                className="text-[10px] font-semibold text-brand-600"
+                className="h-auto rounded-none p-0 text-[10px] font-semibold text-brand-600 hover:bg-transparent"
               >
                 Открыть реестр
-              </button>
+              </Button>
             </div>
             <div className="space-y-1">
               {tablets.slice(0, 3).map((tablet) => {
                 const person = employees.find((e) => e.id === tablet.workerId)
                 return (
-                  <button
+                  <Button
+                    variant="ghost"
                     onClick={() => onOpenTablet(tablet.id)}
                     key={tablet.id}
-                    className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-slate-50"
+                    className="h-auto w-full justify-start gap-3 rounded-lg px-2 py-2 text-left hover:bg-slate-50"
                   >
                     <BrandMark brand={tablet.brand} />
                     <span className="min-w-0 flex-1">
@@ -168,10 +178,10 @@ export function OverviewPage({
                       </span>
                     </span>
                     <span className="hidden text-[10px] text-slate-500 sm:block">
-                      {person?.name || 'В резерве'}
+                      {person?.name || TABLET_STATUS.RESERVE}
                     </span>
-                    <StatusBadge value={tablet.status} />
-                  </button>
+                    <TabletStatusBadge value={tablet.status} />
+                  </Button>
                 )
               })}
             </div>
@@ -198,17 +208,18 @@ export function OverviewPage({
                 </div>
                 <div className="mt-1 text-[10px] text-muted">из {keys.length} ключей в реестре</div>
               </div>
-              <button
+              <Button
+                variant="secondary"
                 onClick={() => onNavigate('keys')}
-                className="flex h-8 items-center gap-1 rounded-lg bg-slate-50 px-2.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-100"
+                className="h-8 gap-1 rounded-lg border-transparent bg-slate-50 px-2.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-100"
               >
                 Управлять <ArrowRight size={12} />
-              </button>
+              </Button>
             </div>
             <div className="mt-4 flex h-2 overflow-hidden rounded-full bg-slate-100">
               <div
                 style={{
-                  width: `${(keys.filter((k) => k.status === 'Назначен').length / keys.length) * 100}%`,
+                  width: `${(keys.filter((k) => k.status === VIPNET_KEY_STATUS.ASSIGNED).length / keys.length) * 100}%`,
                 }}
                 className="bg-brand-500"
               />
@@ -219,8 +230,12 @@ export function OverviewPage({
               <div className="flex-1 bg-rose-300" />
             </div>
             <div className="mt-2 flex justify-between text-[9px] text-muted">
-              <span>Назначены {keys.filter((k) => k.status === 'Назначен').length}</span>
-              <span>Неисправны {keys.filter((k) => k.status === 'Неисправен').length}</span>
+              <span>
+                Назначены {keys.filter((k) => k.status === VIPNET_KEY_STATUS.ASSIGNED).length}
+              </span>
+              <span>
+                Неисправны {keys.filter((k) => k.status === VIPNET_KEY_STATUS.DEFECTIVE).length}
+              </span>
             </div>
           </section>
           <section className="rounded-2xl border border-line bg-white shadow-panel">
@@ -229,12 +244,13 @@ export function OverviewPage({
                 <h3 className="text-sm font-semibold text-ink">Последние изменения</h3>
                 <p className="mt-1 text-[11px] text-muted">История учётных данных и выдач</p>
               </div>
-              <button
+              <Button
+                variant="ghost"
                 onClick={() => onNavigate('history')}
-                className="text-[10px] font-semibold text-brand-600"
+                className="h-auto rounded-none p-0 text-[10px] font-semibold text-brand-600 hover:bg-transparent"
               >
                 Вся история
-              </button>
+              </Button>
             </div>
             <div className="p-2">
               {changes.slice(0, 4).map((change) => (

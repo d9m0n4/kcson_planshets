@@ -1,14 +1,18 @@
 import { useState, type FormEvent } from 'react'
 import { KeyRound, Laptop, MapPin, Pencil, Save, UserRound, X } from 'lucide-react'
-import type {
-  District,
-  Employee,
-  PasswordHistory,
-  SystemAccount,
-  Tablet,
-  VipnetKey,
-} from '../../../entities/asset'
-import { StatusBadge, TABLET_BRANDS } from '../../../entities/asset'
+import type { District } from '../../../entities/department'
+import { DISTRICTS } from '../../../entities/department'
+import type { Employee } from '../../../entities/employee'
+import type { CredentialHistoryEntry } from '../../../entities/credential-history'
+import type { SystemAccount } from '../../../entities/system-account'
+import {
+  TABLET_BRANDS,
+  TABLET_STATUS,
+  TABLET_STATUSES,
+  TabletStatusBadge,
+  type Tablet,
+} from '../../../entities/tablet'
+import { VipnetKeyStatusBadge, type VipnetKey } from '../../../entities/vipnet-key'
 import {
   Button,
   CardSection,
@@ -23,6 +27,7 @@ import {
   Select,
   Textarea,
 } from '../../../shared/ui'
+import { handleError } from '../../../shared/lib/errors'
 
 type Props = {
   tablet: Tablet
@@ -30,7 +35,7 @@ type Props = {
   keyItem?: VipnetKey
   accounts: SystemAccount[]
   employees: Employee[]
-  history: PasswordHistory[]
+  history: CredentialHistoryEntry[]
   onClose: () => void
   onReplaceKey: () => void
   onAssign: (employeeId?: string) => Promise<void>
@@ -65,10 +70,8 @@ export function TabletDrawerV2({
     system?: SystemAccount['system']
   }>()
   const [newPassword, setNewPassword] = useState('')
-  const [passwordError, setPasswordError] = useState('')
   const [retireConfirmOpen, setRetireConfirmOpen] = useState(false)
   const [archiveConfirmOpen, setArchiveConfirmOpen] = useState(false)
-  const [saveError, setSaveError] = useState('')
   const [assignOpen, setAssignOpen] = useState(false)
   const [selectedEmployee, setSelectedEmployee] = useState(employee?.id || '')
   const [editingDetails, setEditingDetails] = useState(false)
@@ -85,13 +88,12 @@ export function TabletDrawerV2({
   const savePassword = async (event: FormEvent) => {
     event.preventDefault()
     if (!editTarget || !newPassword.trim()) return
-    setPasswordError('')
     try {
       await onChangePassword(editTarget.scope, editTarget.system, newPassword.trim())
       setEditTarget(undefined)
       setNewPassword('')
     } catch (error) {
-      setPasswordError(error instanceof Error ? error.message : 'Не удалось сохранить пароль.')
+      handleError(error)
     }
   }
   const oldPasswords = history.filter(
@@ -100,8 +102,7 @@ export function TabletDrawerV2({
   )
   const saveDetails = async (event: FormEvent) => {
     event.preventDefault()
-    setSaveError('')
-    if (details.status === 'Списан' && tablet.status !== 'Списан') {
+    if (details.status === TABLET_STATUS.RETIRED && tablet.status !== TABLET_STATUS.RETIRED) {
       setRetireConfirmOpen(true)
       return
     }
@@ -117,7 +118,7 @@ export function TabletDrawerV2({
       })
       setEditingDetails(false)
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : 'Не удалось сохранить планшет.')
+      handleError(error)
     }
   }
 
@@ -134,13 +135,9 @@ export function TabletDrawerV2({
       >
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-white/95 px-6 py-4 backdrop-blur">
           <div className="text-xs font-medium text-muted">Карточка планшета</div>
-          <button
-            aria-label="Закрыть"
-            onClick={onClose}
-            className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"
-          >
+          <Button variant="ghost" size="icon" aria-label="Закрыть" onClick={onClose}>
             <X size={18} />
-          </button>
+          </Button>
         </div>
         <div className="px-6 pb-8 pt-5">
           <div className="flex items-start justify-between gap-4">
@@ -155,13 +152,14 @@ export function TabletDrawerV2({
                 <p className="mt-1 font-mono text-xs text-muted">{tablet.serial}</p>
               </div>
             </div>
-            <StatusBadge value={tablet.status} />
+            <TabletStatusBadge value={tablet.status} />
           </div>
           <section className="mt-6 rounded-xl border border-line p-4">
             <div className="mb-3 flex items-center justify-between">
               <SectionHeading>Сведения об устройстве</SectionHeading>
               {!editingDetails && (
-                <button
+                <Button
+                  variant="link"
                   onClick={() => {
                     setDetails({
                       brand: tablet.brand,
@@ -175,11 +173,10 @@ export function TabletDrawerV2({
                     })
                     setEditingDetails(true)
                   }}
-                  className="flex items-center gap-1 text-[10px] font-semibold text-brand-600"
                 >
                   <Pencil size={12} />
                   Изменить
-                </button>
+                </Button>
               )}
             </div>
             {editingDetails ? (
@@ -236,7 +233,7 @@ export function TabletDrawerV2({
                         }))
                       }
                     >
-                      {['Яранск', 'Кикнур', 'Санчурск', 'Тужа'].map((district) => (
+                      {DISTRICTS.map((district) => (
                         <option key={district}>{district}</option>
                       ))}
                     </Select>
@@ -258,16 +255,9 @@ export function TabletDrawerV2({
                           status: event.target.value as Tablet['status'],
                         }))
                       }
-                      disabled={tablet.status === 'Списан'}
+                      disabled={tablet.status === TABLET_STATUS.RETIRED}
                     >
-                      {[
-                        'Используется',
-                        'В резерве',
-                        'Требует внимания',
-                        'В ремонте',
-                        'Неисправен',
-                        'Списан',
-                      ].map((status) => (
+                      {TABLET_STATUSES.map((status) => (
                         <option key={status}>{status}</option>
                       ))}
                     </Select>
@@ -275,13 +265,16 @@ export function TabletDrawerV2({
                   {details.status !== tablet.status && (
                     <FormField
                       label={
-                        details.status === 'Списан'
+                        details.status === TABLET_STATUS.RETIRED
                           ? 'Причина списания'
                           : 'Причина изменения состояния'
                       }
                     >
                       <Textarea
-                        required={details.status === 'Списан' || details.status === 'В ремонте'}
+                        required={
+                          details.status === TABLET_STATUS.RETIRED ||
+                          details.status === TABLET_STATUS.REPAIR
+                        }
                         value={details.statusReason}
                         onChange={(event) =>
                           setDetails((current) => ({
@@ -295,23 +288,14 @@ export function TabletDrawerV2({
                   )}
                 </div>
                 <div className="flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setEditingDetails(false)}
-                    className="h-8 rounded-lg border border-line px-3 text-[10px] text-slate-600"
-                  >
+                  <Button variant="secondary" onClick={() => setEditingDetails(false)}>
                     Отмена
-                  </button>
-                  <button className="flex h-8 items-center gap-1 rounded-lg bg-brand-600 px-3 text-[10px] font-semibold text-white">
+                  </Button>
+                  <Button type="submit">
                     <Save size={12} />
                     Сохранить
-                  </button>
+                  </Button>
                 </div>
-                {saveError && (
-                  <p role="alert" className="mt-2 text-sm text-rose-700">
-                    {saveError}
-                  </p>
-                )}
               </form>
             ) : (
               <div className="grid grid-cols-2 gap-3">
@@ -328,16 +312,16 @@ export function TabletDrawerV2({
                 <UserRound size={15} className="text-brand-600" />
                 Выдан сотруднику
               </div>
-              <button
+              <Button
+                variant="link"
                 onClick={() => {
                   setSelectedEmployee(employee?.id || '')
                   setAssignOpen(true)
                 }}
-                className="flex items-center gap-1 text-[10px] font-semibold text-brand-600"
               >
                 <Pencil size={12} />
                 Изменить
-              </button>
+              </Button>
             </div>
             {employee ? (
               <div>
@@ -364,12 +348,9 @@ export function TabletDrawerV2({
           <section className="mt-5">
             <div className="flex items-center justify-between">
               <SectionHeading>VipNet</SectionHeading>
-              <button
-                onClick={onReplaceKey}
-                className="text-[11px] font-semibold text-brand-600 hover:text-brand-700"
-              >
+              <Button variant="link" onClick={onReplaceKey}>
                 Заменить ключ
-              </button>
+              </Button>
             </div>
             <div className="mt-2 rounded-xl border border-line px-4 py-3">
               {keyItem ? (
@@ -381,7 +362,7 @@ export function TabletDrawerV2({
                       </div>
                       <span className="font-mono text-xs font-medium text-ink">{keyItem.name}</span>
                     </div>
-                    <StatusBadge value={keyItem.status} />
+                    <VipnetKeyStatusBadge value={keyItem.status} />
                   </div>
                   <SecretValue label="Ключевая фраза" value={keyItem.password} />
                 </>
@@ -398,12 +379,12 @@ export function TabletDrawerV2({
                   <div key={account.system} className="rounded-xl border border-line px-4 py-3">
                     <div className="mb-3 flex items-center justify-between">
                       <span className="text-xs font-semibold text-ink">{account.system}</span>
-                      <button
+                      <Button
+                        variant="link"
                         onClick={() => setEditTarget({ scope: 'account', system: account.system })}
-                        className="text-[10px] font-semibold text-brand-600"
                       >
                         Изменить пароль
-                      </button>
+                      </Button>
                     </div>
                     <div className="text-[10px] text-muted">Логин</div>
                     <div className="mb-3 mt-1 font-mono text-xs text-ink">{account.login}</div>
@@ -437,7 +418,7 @@ export function TabletDrawerV2({
             <MapPin size={12} />
             Последнее изменение: {tablet.changed}
           </div>
-          {tablet.status !== 'Списан' && (
+          {tablet.status !== TABLET_STATUS.RETIRED && (
             <div className="mt-5 flex justify-end border-t border-slate-100 pt-4">
               <Button variant="danger" onClick={() => setArchiveConfirmOpen(true)}>
                 Удалить из активного реестра
@@ -465,11 +446,6 @@ export function TabletDrawerV2({
               />
             </label>
             <DialogActions onCancel={() => setEditTarget(undefined)} label="Сохранить пароль" />
-            {passwordError && (
-              <p role="alert" className="mt-3 text-sm text-rose-700">
-                {passwordError}
-              </p>
-            )}
           </form>
         </Dialog>
       )}
@@ -500,8 +476,8 @@ export function TabletDrawerV2({
               try {
                 await onAssign(selectedEmployee || undefined)
                 setAssignOpen(false)
-              } catch {
-                // Keep the dialog open so the administrator can correct the assignment.
+              } catch (error) {
+                handleError(error)
               }
             }}
           />
@@ -516,7 +492,12 @@ export function TabletDrawerV2({
           reasonLabel="Причина списания"
           onClose={() => setRetireConfirmOpen(false)}
           onConfirm={async (reason) => {
-            await onSaveTablet({ ...tablet, ...details, status: 'Списан', statusReason: reason })
+            await onSaveTablet({
+              ...tablet,
+              ...details,
+              status: TABLET_STATUS.RETIRED,
+              statusReason: reason,
+            })
             setEditingDetails(false)
             setRetireConfirmOpen(false)
           }}

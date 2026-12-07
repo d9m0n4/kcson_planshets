@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { FileSpreadsheet, Menu, Plus, Search } from 'lucide-react'
+import { Button } from '../../../shared/ui'
 import type { PageId } from '../../app-sidebar'
 
 const heading: Record<PageId, { title: string; subtitle: string }> = {
@@ -41,13 +42,15 @@ export function PageHeader({
     <header className="sticky top-0 z-20 border-b border-line bg-white/90 backdrop-blur-xl">
       <div className="flex min-h-[76px] items-center justify-between gap-4 px-5 sm:px-8">
         <div className="flex min-w-0 items-center gap-3">
-          <button
+          <Button
+            variant="ghost"
+            size="icon"
             aria-label="Открыть меню"
             onClick={onMenu}
-            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 lg:hidden"
+            className="lg:hidden"
           >
             <Menu size={19} />
-          </button>
+          </Button>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h1 className="truncate text-[19px] font-semibold tracking-[-.03em] text-ink">
@@ -74,10 +77,7 @@ export function PageHeader({
             </label>
           )}
           {page !== 'overview' && page !== 'history' && (
-            <button
-              onClick={onAdd}
-              className="flex h-9 items-center gap-2 rounded-lg bg-brand-600 px-3.5 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-700"
-            >
+            <Button onClick={onAdd} className="shadow-sm">
               <Plus size={15} />
               <span className="hidden sm:inline">
                 {page === 'keys'
@@ -86,16 +86,13 @@ export function PageHeader({
                     ? 'Добавить сотрудника'
                     : 'Добавить планшет'}
               </span>
-            </button>
+            </Button>
           )}
           {page !== 'history' && (
-            <button
-              onClick={onImport}
-              className="flex h-9 items-center gap-2 rounded-lg border border-line bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-            >
+            <Button variant="secondary" onClick={onImport} aria-label="Импорт Excel">
               <FileSpreadsheet size={15} />
               <span className="hidden sm:inline">Импорт Excel</span>
-            </button>
+            </Button>
           )}
         </div>
       </div>

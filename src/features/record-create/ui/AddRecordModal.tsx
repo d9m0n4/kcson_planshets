@@ -1,16 +1,17 @@
 import { useState, type FormEvent } from 'react'
+import { DEFAULT_DISTRICT, DISTRICTS, type District } from '../../../entities/department'
 import {
-  TABLET_BRANDS,
-  type District,
+  EMPLOYEE_ROLE,
+  EMPLOYEE_ROLES,
   type Employee,
-  type Tablet,
-  type VipnetKey,
-  type WorkerType,
-} from '../../../entities/asset'
+  type EmployeeRole,
+} from '../../../entities/employee'
+import { TABLET_BRANDS, TABLET_STATUS, type Tablet } from '../../../entities/tablet'
+import { VIPNET_KEY_STATUS, type VipnetKey } from '../../../entities/vipnet-key'
 import { Dialog, DialogActions, FormField, Input, Select } from '../../../shared/ui'
+import { handleError } from '../../../shared/lib/errors'
 
 type Kind = 'tablet' | 'employee' | 'key'
-const districts: District[] = ['Яранск', 'Кикнур', 'Санчурск', 'Тужа']
 const today = () => new Date().toISOString().slice(0, 10)
 
 export function AddRecordModal({
@@ -25,14 +26,13 @@ export function AddRecordModal({
   const [name, setName] = useState('')
   const [serial, setSerial] = useState('')
   const [inventory, setInventory] = useState('')
-  const [district, setDistrict] = useState<District>('Яранск')
+  const [district, setDistrict] = useState<District>(DEFAULT_DISTRICT)
   const [brand, setBrand] = useState<Tablet['brand']>('Aquarius')
-  const [role, setRole] = useState<WorkerType>('Помощник по уходу')
+  const [role, setRole] = useState<EmployeeRole>(EMPLOYEE_ROLE.CARE_ASSISTANT)
   const [password, setPassword] = useState('')
   const [generatedAt, setGeneratedAt] = useState(today)
   const [validUntil, setValidUntil] = useState('')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
 
   const title =
     kind === 'tablet'
@@ -44,7 +44,6 @@ export function AddRecordModal({
     event.preventDefault()
     const id = `${kind}-${crypto.randomUUID()}`
     setBusy(true)
-    setError('')
     try {
       if (kind === 'tablet') {
         await onSave({
@@ -63,7 +62,7 @@ export function AddRecordModal({
           serial,
           inventory,
           district,
-          status: 'В резерве',
+          status: TABLET_STATUS.RESERVE,
           pin: '',
           changed: 'сейчас',
         } satisfies Tablet)
@@ -76,11 +75,11 @@ export function AddRecordModal({
           password,
           generatedAt,
           validUntil: validUntil || undefined,
-          status: 'Свободен',
+          status: VIPNET_KEY_STATUS.AVAILABLE,
         } satisfies VipnetKey)
       }
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : 'Не удалось сохранить запись.')
+      handleError(submitError)
     } finally {
       setBusy(false)
     }
@@ -125,7 +124,7 @@ export function AddRecordModal({
                 value={district}
                 onChange={(event) => setDistrict(event.target.value as District)}
               >
-                {districts.map((item) => (
+                {DISTRICTS.map((item) => (
                   <option key={item}>{item}</option>
                 ))}
               </Select>
@@ -143,9 +142,13 @@ export function AddRecordModal({
               />
             </FormField>
             <FormField label="Должность">
-              <Select value={role} onChange={(event) => setRole(event.target.value as WorkerType)}>
-                <option>Помощник по уходу</option>
-                <option>Соцработник</option>
+              <Select
+                value={role}
+                onChange={(event) => setRole(event.target.value as EmployeeRole)}
+              >
+                {EMPLOYEE_ROLES.map((workerType) => (
+                  <option key={workerType}>{workerType}</option>
+                ))}
               </Select>
             </FormField>
             <FormField label="Подразделение">
@@ -153,7 +156,7 @@ export function AddRecordModal({
                 value={district}
                 onChange={(event) => setDistrict(event.target.value as District)}
               >
-                {districts.map((item) => (
+                {DISTRICTS.map((item) => (
                   <option key={item}>{item}</option>
                 ))}
               </Select>
@@ -196,11 +199,6 @@ export function AddRecordModal({
               />
             </FormField>
           </>
-        )}
-        {error && (
-          <p role="alert" className="text-sm text-rose-700">
-            {error}
-          </p>
         )}
         <DialogActions
           onCancel={onClose}

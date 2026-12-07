@@ -1,9 +1,12 @@
 import { useMemo, useState } from 'react'
-import { Archive, Eye, EyeOff, FolderOpen, KeyRound, Pencil, Search } from 'lucide-react'
-import type { Tablet, VipnetKey } from '../../../entities/asset'
-import { StatusBadge } from '../../../entities/asset'
-import { Select, SortButton, StatCard } from '../../../shared/ui'
-import { formatKeyDate, keyDateTimestamp } from '../../../shared/utils'
+import { FolderOpen, KeyRound, Search } from 'lucide-react'
+import { type Tablet } from '../../../entities/tablet'
+import { VIPNET_KEY_STATUS, type VipnetKey } from '../../../entities/vipnet-key'
+import { Button, Select, SortButton, StatCard } from '../../../shared/ui'
+import { keyDateTimestamp } from '../../../shared/utils'
+import { KeyRow } from './KeyRow'
+
+type SortField = 'name' | 'date' | 'status' | 'tablet' | 'district'
 
 export function KeysPage({
   keys,
@@ -45,7 +48,9 @@ export function KeysPage({
         return (
           matchesGlobal &&
           (filter === 'Все ключи' ||
-            (filter === 'Свободные' ? key.status === 'Свободен' : key.status === 'Назначен')) &&
+            (filter === 'Свободные'
+              ? key.status === VIPNET_KEY_STATUS.AVAILABLE
+              : key.status === VIPNET_KEY_STATUS.ASSIGNED)) &&
           key.name.toLocaleLowerCase('ru-RU').includes(search)
         )
       })
@@ -97,29 +102,34 @@ export function KeysPage({
             </p>
           </div>
         </div>
-        <button
+        <Button
           onClick={onImport}
-          className="flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg bg-brand-600 px-3.5 text-[10px] font-semibold text-white hover:bg-brand-700"
+          className="h-9 shrink-0 rounded-lg px-3.5 text-[10px] font-semibold"
         >
           <FolderOpen size={13} />
           Считать папку
-        </button>
+        </Button>
       </section>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatCard label="Версий ключей" value={keys.length} tone="slate" />
         <StatCard
           label="Назначено"
-          value={keys.filter((k) => k.status === 'Назначен').length}
+          value={keys.filter((k) => k.status === VIPNET_KEY_STATUS.ASSIGNED).length}
           tone="blue"
         />
         <StatCard
           label="Свободно"
-          value={keys.filter((k) => k.status === 'Свободен').length}
+          value={keys.filter((k) => k.status === VIPNET_KEY_STATUS.AVAILABLE).length}
           tone="green"
         />
         <StatCard
           label="Архив / неисправно"
-          value={keys.filter((k) => k.status === 'Неисправен' || k.status === 'Заменён').length}
+          value={
+            keys.filter(
+              (k) =>
+                k.status === VIPNET_KEY_STATUS.DEFECTIVE || k.status === VIPNET_KEY_STATUS.REPLACED,
+            ).length
+          }
           tone="rose"
         />
       </div>
@@ -234,89 +244,5 @@ export function KeysPage({
         </p>
       </div>
     </div>
-  )
-}
-type SortField = 'name' | 'date' | 'status' | 'tablet' | 'district'
-function KeyRow({
-  item,
-  tablet,
-  onOpen,
-  onEdit,
-}: {
-  item: VipnetKey
-  tablet?: Tablet
-  onOpen: (id: string) => void
-  onEdit: (id: string) => void
-}) {
-  const [show, setShow] = useState(false)
-  return (
-    <tr className="border-t border-line/80 hover:bg-[#f9fbfe]">
-      <td className="px-5 py-3.5">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
-            <KeyRound size={15} />
-          </div>
-          <span>
-            <span className="block font-mono text-xs font-semibold text-ink">{item.name}</span>
-            <span className="mt-0.5 block text-[9px] text-muted">Отдельная версия</span>
-          </span>
-        </div>
-      </td>
-      <td className="px-4 py-3.5">
-        <span className="block text-[11px] font-medium text-slate-700">
-          {formatKeyDate(item.generatedAt)}
-        </span>
-        {item.validUntil && (
-          <span className="mt-0.5 block text-[9px] text-muted">
-            до {formatKeyDate(item.validUntil)}
-          </span>
-        )}
-      </td>
-      <td className="px-4 py-3.5">
-        <div className="flex items-center gap-2">
-          <span className="font-mono text-[10px] text-slate-600">
-            {show ? item.password : '••••••••••'}
-          </span>
-          <button
-            aria-label={show ? 'Скрыть пароль' : 'Показать пароль'}
-            onClick={() => setShow(!show)}
-            className="text-slate-400 hover:text-slate-700"
-          >
-            {show ? <EyeOff size={13} /> : <Eye size={13} />}
-          </button>
-        </div>
-      </td>
-      <td className="px-4 py-3.5">
-        <StatusBadge value={item.status} />
-      </td>
-      <td className="px-4 py-3.5">
-        {tablet ? (
-          <button onClick={() => onOpen(tablet.id)} className="text-left">
-            <span className="block text-[11px] font-medium text-brand-600 hover:underline">
-              {tablet.brand} {tablet.model}
-            </span>
-            <span className="mt-0.5 block font-mono text-[9px] text-muted">{tablet.serial}</span>
-          </button>
-        ) : (
-          <span className="text-[11px] text-slate-400">Не назначен</span>
-        )}
-      </td>
-      <td className="px-4 py-3.5 text-[11px] text-slate-600">{tablet?.district || '—'}</td>
-      <td className="px-4 py-3.5 text-right">
-        <button
-          type="button"
-          aria-label={
-            item.status === 'Заменён'
-              ? 'Просмотреть архивную версию ключа'
-              : 'Редактировать версию ключа'
-          }
-          title={item.status === 'Заменён' ? 'Просмотреть' : 'Редактировать'}
-          onClick={() => onEdit(item.id)}
-          className="rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-        >
-          {item.status === 'Заменён' ? <Archive size={14} /> : <Pencil size={14} />}
-        </button>
-      </td>
-    </tr>
   )
 }

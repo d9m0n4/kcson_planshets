@@ -1,8 +1,15 @@
 import { useMemo, useState } from 'react'
 import { Download, Filter, Search } from 'lucide-react'
-import type { Employee, Tablet } from '../../../entities/asset'
-import { StatusBadge } from '../../../entities/asset'
-import { BrandMark, Select, SortButton, StatCard } from '../../../shared/ui'
+import { DISTRICTS } from '../../../entities/department'
+import type { Employee } from '../../../entities/employee'
+import {
+  TABLET_STATUS,
+  TABLET_STATUSES_NEED_ATTENTION,
+  TABLET_STATUSES,
+  type Tablet,
+} from '../../../entities/tablet'
+import { Button, Select, SortButton, StatCard } from '../../../shared/ui'
+import { TabletRow } from './TabletRow'
 
 type TabletSortField = 'device' | 'serial' | 'employee' | 'district' | 'key' | 'status'
 
@@ -141,16 +148,12 @@ export function TabletsPage({
         />
         <StatCard
           label="В резерве"
-          value={tablets.filter((t) => t.status === 'В резерве').length}
+          value={tablets.filter((t) => t.status === TABLET_STATUS.RESERVE).length}
           tone="slate"
         />
         <StatCard
           label="Нужна проверка"
-          value={
-            tablets.filter((t) =>
-              ['Требует внимания', 'В ремонте', 'Неисправен'].includes(t.status),
-            ).length
-          }
+          value={tablets.filter((t) => TABLET_STATUSES_NEED_ATTENTION.includes(t.status)).length}
           tone="amber"
         />
       </div>
@@ -178,30 +181,23 @@ export function TabletsPage({
             <FilterSelect
               value={districtFilter}
               onChange={onDistrictFilterChange}
-              options={['Все подразделения', 'Яранск', 'Кикнур', 'Санчурск', 'Тужа']}
+              options={['Все подразделения', ...DISTRICTS]}
             />
             <FilterSelect value={brand} onChange={setBrand} options={brandOptions} />
             <FilterSelect
               value={status}
               onChange={setStatus}
-              options={[
-                'Все состояния',
-                'Используется',
-                'В резерве',
-                'Требует внимания',
-                'В ремонте',
-                'Неисправен',
-                'Списан',
-              ]}
+              options={['Все состояния', ...TABLET_STATUSES]}
             />
-            <button
+            <Button
+              variant="secondary"
               title="Экспорт отфильтрованных записей в CSV"
               onClick={exportCsv}
-              className="flex h-9 items-center gap-1.5 rounded-lg border border-line px-3 text-[11px] font-medium text-slate-600 hover:bg-slate-50"
+              className="h-9 rounded-lg px-3 text-[11px] font-medium"
             >
               <Download size={13} />
               Экспорт
-            </button>
+            </Button>
           </div>
         </div>
         <div className="scrollbar-soft overflow-x-auto">
@@ -268,50 +264,7 @@ export function TabletsPage({
             <tbody>
               {pageItems.map((item) => {
                 const employee = employees.find((e) => e.id === item.workerId)
-                return (
-                  <tr
-                    key={item.id}
-                    onClick={() => onOpen(item.id)}
-                    className="cursor-pointer border-t border-line/80 transition hover:bg-[#f9fbfe]"
-                  >
-                    <td className="px-5 py-3.5">
-                      <div className="flex items-center gap-2.5">
-                        <BrandMark brand={item.brand} />
-                        <div>
-                          <div className="text-xs font-semibold text-ink">{item.brand}</div>
-                          <div className="mt-0.5 text-[10px] text-muted">
-                            {item.model} · №{item.inventory}
-                          </div>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5 font-mono text-[10px] text-slate-600">
-                      {item.serial}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <div className="text-[11px] font-medium text-slate-700">
-                        {employee?.name || <span className="text-slate-400">Не выдан</span>}
-                      </div>
-                      <div className="mt-0.5 text-[10px] text-muted">{employee?.role || '—'}</div>
-                    </td>
-                    <td className="px-4 py-3.5 text-[11px] text-slate-600">{item.district}</td>
-                    <td className="px-4 py-3.5 font-mono text-[10px] text-slate-600">
-                      {item.keyName ? (
-                        <span className="rounded-md bg-indigo-50 px-2 py-1 text-indigo-700">
-                          {item.keyName}
-                        </span>
-                      ) : (
-                        <span className="text-slate-400">—</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <StatusBadge value={item.status} />
-                    </td>
-                    <td className="px-4 py-3.5 font-mono text-[11px] text-slate-400">
-                      {item.serial ? `••••${item.serial.slice(-4)}` : 'Серийный номер не указан'}
-                    </td>
-                  </tr>
-                )
+                return <TabletRow key={item.id} item={item} employee={employee} onOpen={onOpen} />
               })}
             </tbody>
           </table>
@@ -327,23 +280,27 @@ export function TabletsPage({
             Показано {pageItems.length} из {filtered.length} устройств (всего {tablets.length})
           </span>
           <div className="flex items-center gap-2">
-            <button
+            <Button
+              variant="secondary"
+              size="sm"
               disabled={currentPage === 0}
               onClick={() => setPage((value) => Math.max(0, value - 1))}
-              className="rounded-md border border-line px-2.5 py-1.5 disabled:opacity-40"
+              className="h-auto rounded-md px-2.5 py-1.5 text-[10px] disabled:opacity-40"
             >
               Назад
-            </button>
+            </Button>
             <span className="rounded-md bg-brand-50 px-2.5 py-1.5 font-semibold text-brand-700">
               {currentPage + 1} / {pageCount}
             </span>
-            <button
+            <Button
+              variant="secondary"
+              size="sm"
               disabled={currentPage >= pageCount - 1}
               onClick={() => setPage((value) => Math.min(pageCount - 1, value + 1))}
-              className="rounded-md border border-line px-2.5 py-1.5 disabled:opacity-40"
+              className="h-auto rounded-md px-2.5 py-1.5 text-[10px] disabled:opacity-40"
             >
               Далее
-            </button>
+            </Button>
           </div>
         </div>
       </section>

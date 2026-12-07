@@ -1,7 +1,23 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AppSidebar, type PageId } from '../widgets/app-sidebar'
 import { PageHeader } from '../widgets/page-header'
-import type { Employee, PasswordHistory, SystemAccount, Tablet, VipnetKey } from '../entities/asset'
+import { DEFAULT_DISTRICT } from '../entities/department'
+import {
+  DEFAULT_EMPLOYEE_ROLE,
+  EMPLOYEE_ROLE,
+  EMPLOYMENT_STATUS,
+  type Employee,
+} from '../entities/employee'
+import { type AuditEntry } from '../entities/audit-entry'
+import { type CredentialHistoryEntry } from '../entities/credential-history'
+import { SYSTEM_ACCOUNT_SYSTEM, type SystemAccount } from '../entities/system-account'
+import {
+  TABLET_STATUS,
+  TABLET_STATUS_FROM_API,
+  TABLET_STATUSES_WITHOUT_ASSIGNMENT,
+  type Tablet,
+} from '../entities/tablet'
+import { PREVIOUS_KEY_STATUSES, VIPNET_KEY_STATUS, type VipnetKey } from '../entities/vipnet-key'
 import { LoginScreen } from './LoginScreen'
 import { OverviewPage } from '../pages/overview'
 import { TabletsPage } from '../pages/tablets'
@@ -15,14 +31,17 @@ import { AddRecordModal } from '../features/record-create'
 import { ImportKeysDialog } from '../features/key-import'
 import { ImportDataDialog, type ImportKind, type ImportRow } from '../features/data-import'
 import { KeyDetailsDialog } from '../features/key-details'
+import { AppError, ERROR_TOAST_EVENT, handleError, type ErrorCode } from '../shared/lib/errors'
+import { Button, Toast } from '../shared/ui'
 
 async function apiRequest<T = Record<string, unknown>>(
   path: string,
   init: RequestInit = {},
+  errorCode: ErrorCode = 'REQUEST_FAILED',
 ): Promise<T> {
   const response = await fetch(path, { ...init, credentials: 'include' })
   const data = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(data.error || 'Не удалось выполнить запрос к серверу.')
+  if (!response.ok) throw new AppError(errorCode, data.error)
   return data as T
 }
 
@@ -33,16 +52,8 @@ export function App() {
   const [employees, setEmployees] = useState<Employee[]>([])
   const [keys, setKeys] = useState<VipnetKey[]>([])
   const [accounts, setAccounts] = useState<SystemAccount[]>([])
-  const [changes, setChanges] = useState<
-    {
-      id: string
-      title: string
-      detail: string
-      date: string
-      type: 'key' | 'password' | 'device'
-    }[]
-  >([])
-  const [passwordHistory, setPasswordHistory] = useState<PasswordHistory[]>([])
+  const [changes, setChanges] = useState<AuditEntry[]>([])
+  const [passwordHistory, setPasswordHistory] = useState<CredentialHistoryEntry[]>([])
   const [search, setSearch] = useState('')
   const [districtFilter, setDistrictFilter] = useState('Все подразделения')
   const [mobileMenu, setMobileMenu] = useState(false)
@@ -54,11 +65,39 @@ export function App() {
   const [importingKeys, setImportingKeys] = useState(false)
   const [importingData, setImportingData] = useState(false)
   const [notice, setNotice] = useState('')
+  const [noticeType, setNoticeType] = useState<'success' | 'error'>('success')
+  const toastTimer = useRef<number | undefined>(undefined)
+
+  const showToast = (message: string, type: 'success' | 'error') => {
+    window.clearTimeout(toastTimer.current)
+    setNotice(message)
+    setNoticeType(type)
+    toastTimer.current = window.setTimeout(() => setNotice(''), type === 'error' ? 5000 : 2500)
+  }
+
+  useEffect(() => {
+    const onErrorToast = (event: Event) => {
+      const { message } = (event as CustomEvent<{ message: string }>).detail
+      showToast(message, 'error')
+    }
+    const onWindowError = (event: ErrorEvent) => handleError(event.error || event.message)
+    const onUnhandledRejection = (event: PromiseRejectionEvent) => handleError(event.reason)
+
+    window.addEventListener(ERROR_TOAST_EVENT, onErrorToast)
+    window.addEventListener('error', onWindowError)
+    window.addEventListener('unhandledrejection', onUnhandledRejection)
+    return () => {
+      window.removeEventListener(ERROR_TOAST_EVENT, onErrorToast)
+      window.removeEventListener('error', onWindowError)
+      window.removeEventListener('unhandledrejection', onUnhandledRejection)
+      window.clearTimeout(toastTimer.current)
+    }
+  }, [])
 
   const loadRegistry = async (quiet = false) => {
     if (!quiet) setAuth('loading')
     const response = await fetch('/api/registry', { credentials: 'include' })
-    if (!response.ok) throw new Error('registry')
+    if (!response.ok) throw new AppError('REGISTRY_LOAD_FAILED')
     const data = await response.json()
     const id = (value: string) => String(value)
     setTablets(
@@ -68,19 +107,11 @@ export function App() {
         model: row.model,
         serial: row.serial || '',
         inventory: row.inventory || '',
-        district: row.district || 'Яранск',
+        district: row.district || DEFAULT_DISTRICT,
         workerId: row.worker_id,
         status:
-          (
-            {
-              in_use: 'Используется',
-              reserve: 'В резерве',
-              attention: 'Требует внимания',
-              repair: 'В ремонте',
-              broken: 'Неисправен',
-              retired: 'Списан',
-            } as Record<string, string>
-          )[String(row.status)] || 'В резерве',
+          TABLET_STATUS_FROM_API[String(row.status) as keyof typeof TABLET_STATUS_FROM_API] ||
+          TABLET_STATUS.RESERVE,
         statusReason: row.status_reason || undefined,
         pin: row.pin || '',
         keyId: row.key_id,
@@ -93,11 +124,17 @@ export function App() {
       data.employees.map((row: Record<string, unknown>) => ({
         id: id(row.id as string),
         name: row.name,
-        role: row.role === 'Помощник по уходу' ? 'Помощник по уходу' : 'Соцработник',
-        district: row.district || 'Яранск',
+        role:
+          row.role === EMPLOYEE_ROLE.CARE_ASSISTANT
+            ? EMPLOYEE_ROLE.CARE_ASSISTANT
+            : DEFAULT_EMPLOYEE_ROLE,
+        district: row.district || DEFAULT_DISTRICT,
         tabletId: row.tablet_id,
         previousTabletId: row.previous_tablet_id,
-        employmentStatus: row.employment_status === 'dismissed' ? 'dismissed' : 'active',
+        employmentStatus:
+          row.employment_status === EMPLOYMENT_STATUS.DISMISSED
+            ? EMPLOYMENT_STATUS.DISMISSED
+            : EMPLOYMENT_STATUS.ACTIVE,
       })),
     )
     setKeys(
@@ -110,19 +147,19 @@ export function App() {
         sourceFile: row.source_file ? String(row.source_file) : undefined,
         sourceFileMtime: row.source_file_mtime ? String(row.source_file_mtime) : undefined,
         status: row.tablet_id
-          ? 'Назначен'
+          ? VIPNET_KEY_STATUS.ASSIGNED
           : row.status === 'defective'
-            ? 'Неисправен'
+            ? VIPNET_KEY_STATUS.DEFECTIVE
             : row.status === 'retired'
-              ? 'Заменён'
-              : 'Свободен',
+              ? VIPNET_KEY_STATUS.REPLACED
+              : VIPNET_KEY_STATUS.AVAILABLE,
         tabletId: row.tablet_id,
       })),
     )
     setAccounts(
       data.accounts.map((row: Record<string, unknown>) => ({
         employeeId: row.employee_id,
-        system: row.system === 'EAIS' ? 'ЕАИС' : 'ЕИСДУ',
+        system: row.system === 'EAIS' ? SYSTEM_ACCOUNT_SYSTEM.EAIS : SYSTEM_ACCOUNT_SYSTEM.EISDU,
         login: row.login || '',
         password: row.password || '',
         closed: Boolean(row.closed),
@@ -144,10 +181,16 @@ export function App() {
   useEffect(() => {
     fetch('/api/session', { credentials: 'include' })
       .then(async (response) => {
-        if (!response.ok) throw new Error('anonymous')
+        if (!response.ok) {
+          setAuth('anonymous')
+          return
+        }
         await loadRegistry()
       })
-      .catch(() => setAuth('anonymous'))
+      .catch((error) => {
+        setAuth('anonymous')
+        handleError(error)
+      })
   }, [])
 
   const login = async (username: string, password: string) => {
@@ -157,7 +200,7 @@ export function App() {
       credentials: 'include',
       body: JSON.stringify({ login: username, password }),
     })
-    if (!response.ok) throw new Error('login')
+    if (!response.ok) throw new AppError('LOGIN_FAILED')
     await loadRegistry()
   }
 
@@ -186,14 +229,16 @@ export function App() {
   const currentKey = selected?.keyId ? keys.find((item) => item.id === selected.keyId) : undefined
   const assignableEmployees = employees.filter(
     (item) =>
-      item.employmentStatus !== 'dismissed' && (!item.tabletId || item.tabletId === selected?.id),
+      item.employmentStatus !== EMPLOYMENT_STATUS.DISMISSED &&
+      (!item.tabletId || item.tabletId === selected?.id),
   )
   const openTablet = (id: string) => setSelectedId(id)
-  const notify = (message: string) => {
-    setNotice(message)
-    window.setTimeout(() => setNotice(''), 2500)
-  }
-  const persistRows = async (kind: ImportKind, rows: ImportRow[]) => {
+  const notify = (message: string) => showToast(message, 'success')
+  const persistRows = async (
+    kind: ImportKind,
+    rows: ImportRow[],
+    errorCode: ErrorCode = 'IMPORT_FAILED',
+  ) => {
     const response = await fetch('/api/import', {
       method: 'POST',
       credentials: 'include',
@@ -201,58 +246,79 @@ export function App() {
       body: JSON.stringify({ kind, rows }),
     })
     const data = await response.json().catch(() => ({}))
-    if (!response.ok) throw new Error(data.error || 'Не удалось сохранить записи.')
+    if (!response.ok) throw new AppError(errorCode, data.error)
     await loadRegistry(true)
     return Number(data.imported) || rows.length
   }
 
   if (auth === 'checking' || auth === 'loading')
     return (
-      <div className="grid min-h-screen place-items-center text-sm text-muted">
-        Загружаем реестр…
-      </div>
+      <>
+        {notice && <Toast message={notice} variant={noticeType} />}
+        <div className="grid min-h-screen place-items-center text-sm text-muted">
+          Загружаем реестр…
+        </div>
+      </>
     )
-  if (auth === 'anonymous') return <LoginScreen onLogin={login} />
+  if (auth === 'anonymous')
+    return (
+      <>
+        {notice && <Toast message={notice} variant={noticeType} />}
+        <LoginScreen onLogin={login} />
+      </>
+    )
 
   const addRecord = async (record: Tablet | Employee | VipnetKey) => {
     if ('serial' in record) {
-      await persistRows('tablets', [
-        {
-          'Марка*': record.brand,
-          'Модель*': record.model,
-          'Заводской номер': record.serial,
-          'Инвентарный номер*': record.inventory,
-          'Подразделение*': record.district,
-          Состояние: 'В резерве',
-          'Причина списания': '',
-          'Пароль планшета': record.pin,
-          'SIM-карта': record.sim || '',
-        },
-      ])
+      await persistRows(
+        'tablets',
+        [
+          {
+            'Марка*': record.brand,
+            'Модель*': record.model,
+            'Заводской номер': record.serial,
+            'Инвентарный номер*': record.inventory,
+            'Подразделение*': record.district,
+            Состояние: TABLET_STATUS.RESERVE,
+            'Причина списания': '',
+            'Пароль планшета': record.pin,
+            'SIM-карта': record.sim || '',
+          },
+        ],
+        'RECORD_SAVE_FAILED',
+      )
     } else if ('role' in record) {
-      await persistRows('employees', [
-        {
-          'ФИО*': record.name,
-          Должность: record.role,
-          'Подразделение*': record.district,
-          'Логин ЕАИС': '',
-          'Пароль ЕАИС': '',
-          'Логин ЕИСДУ': '',
-          'Пароль ЕИСДУ': '',
-        },
-      ])
+      await persistRows(
+        'employees',
+        [
+          {
+            'ФИО*': record.name,
+            Должность: record.role,
+            'Подразделение*': record.district,
+            'Логин ЕАИС': '',
+            'Пароль ЕАИС': '',
+            'Логин ЕИСДУ': '',
+            'Пароль ЕИСДУ': '',
+          },
+        ],
+        'RECORD_SAVE_FAILED',
+      )
     } else {
-      await persistRows('keys', [
-        {
-          'Название ключа*': record.name,
-          'Пароль ключа*': record.password,
-          'Дата выпуска*': record.generatedAt,
-          'Действует до': record.validUntil || '',
-          'Подпись пользователя': '',
-          'Исходный файл': '',
-          'Время изменения файла': '',
-        },
-      ])
+      await persistRows(
+        'keys',
+        [
+          {
+            'Название ключа*': record.name,
+            'Пароль ключа*': record.password,
+            'Дата выпуска*': record.generatedAt,
+            'Действует до': record.validUntil || '',
+            'Подпись пользователя': '',
+            'Исходный файл': '',
+            'Время изменения файла': '',
+          },
+        ],
+        'RECORD_SAVE_FAILED',
+      )
     }
     setAdding(false)
     notify('Запись сохранена в БД')
@@ -273,13 +339,20 @@ export function App() {
     setImportingKeys(false)
     notify(`В БД сохранено новых версий: ${versions.length}`)
   }
-  const replaceKey = async (newKeyId: string, oldStatus: 'Свободен' | 'Неисправен' | 'Заменён') => {
+  const replaceKey = async (
+    newKeyId: string,
+    oldStatus: (typeof PREVIOUS_KEY_STATUSES)[number],
+  ) => {
     if (!selected || !newKeyId) return
-    await apiRequest(`/api/tablets/${encodeURIComponent(selected.id)}/key-assignment`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ keyVersionId: newKeyId, oldStatus }),
-    })
+    await apiRequest(
+      `/api/tablets/${encodeURIComponent(selected.id)}/key-assignment`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ keyVersionId: newKeyId, oldStatus }),
+      },
+      'KEY_REPLACE_FAILED',
+    )
     await loadRegistry(true)
     setReplacing(false)
     notify('VipNet-ключ заменён и сохранён в БД')
@@ -292,7 +365,7 @@ export function App() {
       )
       if (!response.ok) {
         const data = await response.json().catch(() => ({}))
-        throw new Error(data.error || 'Не удалось подготовить документ перемещения.')
+        throw new AppError('MOVEMENT_DOCUMENT_FAILED', data.error)
       }
       const blob = await response.blob()
       const disposition = response.headers.get('content-disposition') || ''
@@ -309,9 +382,7 @@ export function App() {
       window.setTimeout(() => URL.revokeObjectURL(url), 1000)
       return true
     } catch (error) {
-      notify(
-        error instanceof Error ? error.message : 'Не удалось подготовить документ перемещения.',
-      )
+      handleError(error)
       return false
     }
   }
@@ -326,8 +397,7 @@ export function App() {
     })
     if (!response.ok) {
       const data = await response.json().catch(() => ({}))
-      notify(data.error || 'Не удалось изменить выдачу в БД')
-      throw new Error('assignment-save')
+      throw new AppError('ASSIGNMENT_SAVE_FAILED', data.error)
     }
     setEmployees((items) =>
       items.map((item) => ({
@@ -347,7 +417,7 @@ export function App() {
               ...item,
               workerId: employeeId,
               district: person?.district || item.district,
-              status: employeeId ? 'Используется' : 'В резерве',
+              status: employeeId ? TABLET_STATUS.IN_USE : TABLET_STATUS.RESERVE,
               changed: 'только что',
             }
           : item,
@@ -363,12 +433,12 @@ export function App() {
       },
       ...items,
     ])
+    notify(employeeId ? 'Планшет выдан сотруднику' : 'Планшет возвращён на склад')
     const documentDownloaded = await downloadMovementDocument(selected.id)
-    notify(
-      documentDownloaded
-        ? `${employeeId ? 'Планшет выдан' : 'Планшет возвращён на склад'}; документ скачан для печати`
-        : 'Перемещение сохранено в БД, но документ скачать не удалось',
-    )
+    if (documentDownloaded)
+      notify(
+        `${employeeId ? 'Планшет выдан' : 'Планшет возвращён на склад'}; документ скачан для печати`,
+      )
   }
   const saveTablet = async (updated: Tablet) => {
     const response = await fetch(`/api/tablets/${encodeURIComponent(updated.id)}`, {
@@ -388,12 +458,11 @@ export function App() {
     })
     if (!response.ok) {
       const data = await response.json().catch(() => ({}))
-      notify(data.error || 'Не удалось сохранить планшет в БД')
-      throw new Error('tablet-save')
+      throw new AppError('TABLET_SAVE_FAILED', data.error)
     }
     const previous = tablets.find((item) => item.id === updated.id)
     setTablets((items) => items.map((item) => (item.id === updated.id ? updated : item)))
-    if (['В резерве', 'В ремонте', 'Неисправен', 'Списан'].includes(updated.status)) {
+    if (TABLET_STATUSES_WITHOUT_ASSIGNMENT.includes(updated.status)) {
       setTablets((items) =>
         items.map((item) =>
           item.id === updated.id
@@ -410,7 +479,7 @@ export function App() {
         setKeys((items) =>
           items.map((item) =>
             item.id === previous.keyId
-              ? { ...item, status: 'Свободен', tabletId: undefined }
+              ? { ...item, status: VIPNET_KEY_STATUS.AVAILABLE, tabletId: undefined }
               : item,
           ),
         )
@@ -433,13 +502,13 @@ export function App() {
       ...items,
     ])
     notify('Сведения о планшете сохранены в БД')
-    if (previous && previous.status !== updated.status && updated.status === 'В резерве') {
+    if (
+      previous &&
+      previous.status !== updated.status &&
+      updated.status === TABLET_STATUS.RESERVE
+    ) {
       const documentDownloaded = await downloadMovementDocument(updated.id)
-      notify(
-        documentDownloaded
-          ? 'Планшет перемещён на склад; документ скачан для печати'
-          : 'Перемещение сохранено в БД, но документ скачать не удалось',
-      )
+      if (documentDownloaded) notify('Планшет перемещён на склад; документ скачан для печати')
     }
   }
   const changePassword = async (
@@ -449,21 +518,25 @@ export function App() {
   ): Promise<void> => {
     if (!selected) return
     if (scope === 'tablet') {
-      await apiRequest(`/api/tablets/${encodeURIComponent(selected.id)}/password`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: value }),
-      })
+      await apiRequest(
+        `/api/tablets/${encodeURIComponent(selected.id)}/password`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: value }),
+        },
+        'PASSWORD_SAVE_FAILED',
+      )
       await loadRegistry(true)
     } else if (system && currentEmployee) {
       const updatedAccounts = accounts
         .filter((item) => item.employeeId === currentEmployee.id && !item.closed)
         .map((item) => (item.system === system ? { ...item, password: value } : item))
       if (!updatedAccounts.some((item) => item.system === system))
-        throw new Error('Учётная запись не найдена.')
+        throw new AppError('ACCOUNT_NOT_FOUND')
       await saveEmployee(currentEmployee, updatedAccounts)
     } else {
-      throw new Error('Не удалось определить учётную запись.')
+      throw new AppError('ACCOUNT_UNKNOWN')
     }
     notify('Пароль сохранён, предыдущая версия осталась в истории')
   }
@@ -472,17 +545,21 @@ export function App() {
     updatedAccounts: SystemAccount[],
     accountCloseReason?: string,
   ): Promise<void> => {
-    await apiRequest(`/api/employees/${encodeURIComponent(employee.id)}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name: employee.name,
-        role: employee.role,
-        district: employee.district,
-        accounts: updatedAccounts,
-        accountCloseReason,
-      }),
-    })
+    await apiRequest(
+      `/api/employees/${encodeURIComponent(employee.id)}`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: employee.name,
+          role: employee.role,
+          district: employee.district,
+          accounts: updatedAccounts,
+          accountCloseReason,
+        }),
+      },
+      'EMPLOYEE_SAVE_FAILED',
+    )
     await loadRegistry(true)
     notify('Данные сотрудника и версии учётных записей сохранены')
   }
@@ -494,47 +571,53 @@ export function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ reason }),
       },
+      'EMPLOYEE_DISMISS_FAILED',
     )
     await loadRegistry(true)
-    const documentDownloaded = result.tabletId
-      ? await downloadMovementDocument(result.tabletId)
-      : false
     setSelectedEmployeeId(undefined)
     notify(
       result.tabletId
-        ? documentDownloaded
-          ? 'Планшет возвращён на склад; документ скачан для печати'
-          : 'Сотрудник архивирован, но документ перемещения скачать не удалось'
+        ? 'Сотрудник архивирован, планшет возвращён на склад'
         : 'Сотрудник перемещён в архив',
     )
+    if (result.tabletId && (await downloadMovementDocument(result.tabletId)))
+      notify('Планшет возвращён на склад; документ скачан для печати')
   }
   const archiveTablet = async (reason: string): Promise<void> => {
     if (!selected) return
-    await saveTablet({ ...selected, status: 'Списан', statusReason: reason })
+    await saveTablet({ ...selected, status: TABLET_STATUS.RETIRED, statusReason: reason })
     setSelectedId(undefined)
     notify('Планшет списан и перемещён в архив')
   }
   const saveKey = async (updated: VipnetKey): Promise<void> => {
-    await apiRequest(`/api/keys/${encodeURIComponent(updated.id)}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name: updated.name,
-        generatedAt: updated.generatedAt,
-        validUntil: updated.validUntil || '',
-        password: updated.password,
-      }),
-    })
+    await apiRequest(
+      `/api/keys/${encodeURIComponent(updated.id)}`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: updated.name,
+          generatedAt: updated.generatedAt,
+          validUntil: updated.validUntil || '',
+          password: updated.password,
+        }),
+      },
+      'KEY_SAVE_FAILED',
+    )
     await loadRegistry(true)
     setSelectedKeyId(undefined)
     notify('Версия VipNet-ключа сохранена')
   }
   const archiveKey = async (key: VipnetKey, reason: string): Promise<void> => {
-    await apiRequest(`/api/keys/${encodeURIComponent(key.id)}`, {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reason }),
-    })
+    await apiRequest(
+      `/api/keys/${encodeURIComponent(key.id)}`,
+      {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason }),
+      },
+      'KEY_ARCHIVE_FAILED',
+    )
     await loadRegistry(true)
     setSelectedKeyId(undefined)
     notify('Версия ключа перемещена в архив')
@@ -555,7 +638,7 @@ export function App() {
         onClose={() => setMobileMenu(false)}
         onSelectDistrict={setDistrictFilter}
         tabletCount={tablets.length}
-        availableKeyCount={keys.filter((key) => key.status === 'Свободен').length}
+        availableKeyCount={keys.filter((key) => key.status === VIPNET_KEY_STATUS.AVAILABLE).length}
       />
       <main className="min-h-screen lg:pl-[258px]">
         <div className="border-b border-amber-200 bg-amber-50 px-5 py-2 text-center text-xs text-amber-900">
@@ -571,9 +654,13 @@ export function App() {
           onMenu={() => setMobileMenu(true)}
         />
         <div className="flex justify-end px-6 pt-3">
-          <button onClick={logout} className="text-xs text-muted hover:text-slate-900">
+          <Button
+            variant="unstyled"
+            onClick={logout}
+            className="text-xs text-muted hover:text-slate-900"
+          >
             Выйти
-          </button>
+          </Button>
         </div>
         <div className="mx-auto max-w-[1500px] px-5 py-6 sm:px-8 sm:py-7">
           {page === 'overview' && (
@@ -703,14 +790,7 @@ export function App() {
       {importingData && (
         <ImportDataDialog onClose={() => setImportingData(false)} onImport={importData} />
       )}
-      {notice && (
-        <div
-          role="status"
-          className="fixed bottom-5 left-1/2 z-[70] -translate-x-1/2 rounded-xl bg-slate-900 px-4 py-3 text-xs font-medium text-white shadow-xl"
-        >
-          {notice}
-        </div>
-      )}
+      {notice && <Toast message={notice} variant={noticeType} />}
     </div>
   )
 }

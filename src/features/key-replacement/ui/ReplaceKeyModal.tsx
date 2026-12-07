@@ -1,10 +1,16 @@
 import { useState } from 'react'
 import { ArrowRight, KeyRound } from 'lucide-react'
-import type { Tablet, VipnetKey } from '../../../entities/asset'
+import type { Tablet } from '../../../entities/tablet'
+import {
+  PREVIOUS_KEY_STATUSES,
+  VIPNET_KEY_STATUS,
+  type VipnetKey,
+} from '../../../entities/vipnet-key'
 import { Button, Dialog, DialogActions, FormField, Select } from '../../../shared/ui'
 import { formatKeyDate } from '../../../shared/utils'
+import { handleError } from '../../../shared/lib/errors'
 
-type PreviousKeyStatus = 'Свободен' | 'Неисправен' | 'Заменён'
+type PreviousKeyStatus = (typeof PREVIOUS_KEY_STATUSES)[number]
 
 export function ReplaceKeyModal({
   tablet,
@@ -19,18 +25,16 @@ export function ReplaceKeyModal({
   onClose: () => void
   onConfirm: (newKeyId: string, oldStatus: PreviousKeyStatus) => Promise<void>
 }) {
-  const available = keys.filter((key) => key.status === 'Свободен')
+  const available = keys.filter((key) => key.status === VIPNET_KEY_STATUS.AVAILABLE)
   const [nextId, setNextId] = useState(available[0]?.id || '')
-  const [oldStatus, setOldStatus] = useState<PreviousKeyStatus>('Неисправен')
+  const [oldStatus, setOldStatus] = useState<PreviousKeyStatus>(VIPNET_KEY_STATUS.DEFECTIVE)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
   const confirm = async () => {
     setBusy(true)
-    setError('')
     try {
       await onConfirm(nextId, oldStatus)
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : 'Не удалось заменить ключ.')
+      handleError(submitError)
     } finally {
       setBusy(false)
     }
@@ -76,16 +80,11 @@ export function ReplaceKeyModal({
               value={oldStatus}
               onChange={(event) => setOldStatus(event.target.value as PreviousKeyStatus)}
             >
-              <option value="Неисправен">Отметить как неисправную</option>
-              <option value="Свободен">Вернуть в резерв</option>
-              <option value="Заменён">Архивировать как предыдущую версию</option>
+              <option value={VIPNET_KEY_STATUS.DEFECTIVE}>Отметить как неисправную</option>
+              <option value={VIPNET_KEY_STATUS.AVAILABLE}>Вернуть в резерв</option>
+              <option value={VIPNET_KEY_STATUS.REPLACED}>Архивировать как предыдущую версию</option>
             </Select>
           </FormField>
-          {error && (
-            <p role="alert" className="text-sm text-rose-700">
-              {error}
-            </p>
-          )}
           <DialogActions
             onCancel={onClose}
             label={busy ? 'Сохранение…' : 'Заменить ключ'}

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Button, FormField, Input } from '../shared/ui'
+import { handleError } from '../shared/lib/errors'
 
 export function LoginScreen({
   onLogin,
@@ -8,16 +9,14 @@ export function LoginScreen({
 }) {
   const [login, setLogin] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     setBusy(true)
-    setError('')
     try {
       await onLogin(login, password)
-    } catch {
-      setError('Не удалось войти. Проверьте логин и пароль администратора.')
+    } catch (error) {
+      handleError(error)
     } finally {
       setBusy(false)
     }
@@ -49,11 +48,6 @@ export function LoginScreen({
             />
           </FormField>
         </div>
-        {error && (
-          <p role="alert" className="mt-4 text-sm text-red-600">
-            {error}
-          </p>
-        )}
         <Button type="submit" disabled={busy} className="mt-6 w-full">
           {busy ? 'Входим…' : 'Войти'}
         </Button>

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Download, FileSpreadsheet, Upload } from 'lucide-react'
 import { Button, Dialog, DialogActions, FormField, Select } from '../../../shared/ui'
 import { importKinds, parseImportFile, type ImportKind, type ImportRow } from '../model/importData'
+import { AppError, handleError } from '../../../shared/lib/errors'
 
 export function ImportDataDialog({
   onClose,
@@ -20,7 +21,7 @@ export function ImportDataDialog({
   const downloadTemplate = async () => {
     try {
       const response = await fetch(`/api/templates/import/${kind}`, { credentials: 'include' })
-      if (!response.ok) throw new Error('Не удалось скачать шаблон с сервера.')
+      if (!response.ok) throw new AppError('TEMPLATE_DOWNLOAD_FAILED')
       const blob = await response.blob()
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
@@ -29,7 +30,7 @@ export function ImportDataDialog({
       link.click()
       window.setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch (error) {
-      setErrors([error instanceof Error ? error.message : 'Не удалось скачать шаблон.'])
+      handleError(error)
     }
   }
 
@@ -54,9 +55,15 @@ export function ImportDataDialog({
       setErrors(['Размер файла не должен превышать 10 МБ.'])
       return
     }
-    const parsed = await parseImportFile(file, kind)
-    setRows(parsed.rows)
-    setErrors(parsed.errors)
+    try {
+      const parsed = await parseImportFile(file, kind)
+      setRows(parsed.rows)
+      setErrors(parsed.errors)
+    } catch (error) {
+      handleError(
+        new AppError('IMPORT_FILE_READ_FAILED', error instanceof Error ? error.message : undefined),
+      )
+    }
   }
 
   const submit = async () => {
@@ -65,7 +72,7 @@ export function ImportDataDialog({
     try {
       await onImport(kind, rows)
     } catch (error) {
-      setErrors([error instanceof Error ? error.message : 'Не удалось загрузить данные.'])
+      handleError(error)
     } finally {
       setBusy(false)
     }
@@ -108,8 +115,8 @@ export function ImportDataDialog({
           className="sr-only"
           onChange={(event) => void readFile(event.target.files?.[0])}
         />
-        <button
-          type="button"
+        <Button
+          variant="unstyled"
           onClick={() => inputRef.current?.click()}
           className="flex min-h-24 w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-white px-4 py-5 text-center hover:border-brand-400 hover:bg-brand-50/30"
         >
@@ -122,7 +129,7 @@ export function ImportDataDialog({
             {fileName || 'Выберите заполненный Excel-файл'}
           </span>
           <span className="text-xs text-slate-500">.xlsx или .xls, до 10 МБ</span>
-        </button>
+        </Button>
 
         {rows.length > 0 && errors.length === 0 && (
           <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">

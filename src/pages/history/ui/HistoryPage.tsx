@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { Activity, KeyRound, Laptop, Search, ShieldCheck } from 'lucide-react'
-import type { Change } from '../../../entities/asset'
+import type { AuditEntry } from '../../../entities/audit-entry'
 
 export function HistoryPage({
   changes,
   search: globalSearch,
 }: {
-  changes: Change[]
+  changes: AuditEntry[]
   search: string
 }) {
   const [query, setQuery] = useState('')

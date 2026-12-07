@@ -1,7 +1,9 @@
 import { useMemo, useRef, useState } from 'react'
 import { Check, FileKey2, FolderOpen, X } from 'lucide-react'
-import type { VipnetKey } from '../../../entities/asset'
+import { VIPNET_KEY_STATUS, type VipnetKey } from '../../../entities/vipnet-key'
+import { Button } from '../../../shared/ui'
 import { formatKeyDate, keyDateTimestamp } from '../../../shared/utils'
+import { handleError } from '../../../shared/lib/errors'
 
 type FileVersion = { filename: string; keyName: string; modifiedAt: string; relativePath: string }
 type Candidate = FileVersion & { match?: VipnetKey; state: 'new' | 'old' | 'unknown' }
@@ -19,7 +21,6 @@ export function ImportKeysDialog({
   const [files, setFiles] = useState<FileVersion[]>([])
   const [folderName, setFolderName] = useState('')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
 
   const candidates = useMemo<Candidate[]>(() => {
     const grouped = new Map<string, FileVersion>()
@@ -71,18 +72,13 @@ export function ImportKeysDialog({
         generatedAt: candidate.modifiedAt.slice(0, 10),
         sourceFile: candidate.relativePath,
         sourceFileMtime: candidate.modifiedAt,
-        status: 'Свободен' as const,
+        status: VIPNET_KEY_STATUS.AVAILABLE,
       }))
     setBusy(true)
-    setError('')
     try {
       await onImport(versions)
     } catch (importError) {
-      setError(
-        importError instanceof Error
-          ? importError.message
-          : 'Не удалось импортировать версии ключей.',
-      )
+      handleError(importError)
     } finally {
       setBusy(false)
     }
@@ -108,13 +104,9 @@ export function ImportKeysDialog({
               дату последнего изменения файла.
             </p>
           </div>
-          <button
-            onClick={onClose}
-            aria-label="Закрыть"
-            className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"
-          >
+          <Button variant="ghost" size="icon" onClick={onClose} aria-label="Закрыть">
             <X size={17} />
-          </button>
+          </Button>
         </div>
         <div className="scrollbar-soft overflow-y-auto px-6 py-5">
           <input
@@ -142,13 +134,10 @@ export function ImportKeysDialog({
               Будут использованы имя файла и время последнего изменения. Содержимое файлов не
               передаётся и не требуется для сравнения.
             </p>
-            <button
-              onClick={() => inputRef.current?.click()}
-              className="mt-4 flex h-9 items-center gap-2 rounded-lg bg-brand-600 px-3.5 text-[11px] font-semibold text-white hover:bg-brand-700"
-            >
+            <Button onClick={() => inputRef.current?.click()} className="mt-4">
               <FolderOpen size={14} />
               Выбрать папку
-            </button>
+            </Button>
           </div>
           {files.length > 0 && (
             <div className="mt-5">
@@ -160,12 +149,9 @@ export function ImportKeysDialog({
                     {candidates.filter((item) => item.state === 'unknown').length}
                   </p>
                 </div>
-                <button
-                  onClick={() => inputRef.current?.click()}
-                  className="text-[10px] font-semibold text-brand-600"
-                >
+                <Button variant="link" onClick={() => inputRef.current?.click()}>
                   Выбрать другую папку
-                </button>
+                </Button>
               </div>
               <div className="overflow-hidden rounded-xl border border-line">
                 <div className="scrollbar-soft max-h-[270px] overflow-auto">
@@ -228,26 +214,14 @@ export function ImportKeysDialog({
               Каждая новая дата сохранится отдельной версией. Существующие назначения ключей
               останутся без изменений.
             </p>
-            {error && (
-              <p role="alert" className="mt-1 text-xs text-rose-700">
-                {error}
-              </p>
-            )}
           </div>
           <div className="flex shrink-0 gap-2">
-            <button
-              onClick={onClose}
-              className="h-9 rounded-lg border border-line px-3 text-[11px] font-medium text-slate-600"
-            >
+            <Button variant="secondary" onClick={onClose}>
               Отмена
-            </button>
-            <button
-              disabled={!newerCount || busy}
-              onClick={importVersions}
-              className="h-9 rounded-lg bg-brand-600 px-3.5 text-[11px] font-semibold text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-slate-300"
-            >
+            </Button>
+            <Button disabled={!newerCount || busy} onClick={importVersions}>
               {busy ? 'Сохранение…' : `Импортировать ${newerCount || ''}`}
-            </button>
+            </Button>
           </div>
         </div>
       </div>

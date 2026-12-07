@@ -1,12 +1,15 @@
 import type * as XLSXTypes from 'xlsx'
-import type { District } from '../../../entities/asset'
+import { EMPLOYEE_ROLES } from '../../../entities/employee'
+import { DISTRICTS } from '../../../entities/department'
+import { SYSTEM_ACCOUNT_SYSTEM } from '../../../entities/system-account'
+import { IMPORTABLE_TABLET_STATUSES, TABLET_STATUS } from '../../../entities/tablet'
 
 export type ImportKind = 'employees' | 'tablets' | 'keys'
 export type ImportRow = Record<string, string>
 
 export const importKinds: Record<
   ImportKind,
-  { title: string; fileName: string; headers: string[]; required: string[]; guide: string[] }
+  { title: string; fileName: string; headers: string[]; guide: string[] }
 > = {
   employees: {
     title: 'Сотрудники',
@@ -20,11 +23,10 @@ export const importKinds: Record<
       'Логин ЕИСДУ',
       'Пароль ЕИСДУ',
     ],
-    required: ['ФИО*', 'Подразделение*'],
     guide: [
-      'ФИО и подразделение обязательны. Должность: «Соцработник» или «Помощник по уходу».',
+      `ФИО и подразделение обязательны. Должность: ${EMPLOYEE_ROLES.map((role) => `«${role}»`).join(' или ')}.`,
       'Для каждой учётной записи заполните и логин, и пароль либо оставьте обе ячейки пустыми.',
-      'Допустимые подразделения: Яранск, Кикнур, Санчурск, Тужа.',
+      `Допустимые подразделения: ${DISTRICTS.join(', ')}.`,
     ],
   },
   tablets: {
@@ -41,10 +43,9 @@ export const importKinds: Record<
       'Пароль планшета',
       'SIM-карта',
     ],
-    required: ['Марка*', 'Модель*', 'Инвентарный номер*', 'Подразделение*'],
     guide: [
       'Обязательны марка, модель, инвентарный номер и подразделение. Заводской номер можно добавить позже.',
-      'Состояние можно оставить пустым — тогда планшет попадёт в резерв. Допустимы: В резерве, Требует внимания, В ремонте, Неисправен, Списан.',
+      `Состояние можно оставить пустым — тогда планшет попадёт в резерв. Допустимы: ${IMPORTABLE_TABLET_STATUSES.join(', ')}.`,
       'Для списанного планшета укажите причину. Планшеты импортируются без сотрудника и VipNet-ключа; назначьте их после загрузки в карточках.',
       'Номера и SIM указывайте как текст, чтобы Excel не убрал ведущие нули.',
     ],
@@ -61,7 +62,6 @@ export const importKinds: Record<
       'Исходный файл',
       'Время изменения файла',
     ],
-    required: ['Название ключа*', 'Пароль ключа*', 'Дата выпуска*'],
     guide: [
       'Обязательны название, пароль и дата выпуска. Каждая строка добавляет версию ключа.',
       'Повторная версия того же ключа должна иметь новую дату выпуска. Назначение планшету укажите позже в карточке.',
@@ -71,10 +71,6 @@ export const importKinds: Record<
     ],
   },
 }
-
-const districts: District[] = ['Яранск', 'Кикнур', 'Санчурск', 'Тужа']
-const statuses = ['В резерве', 'Требует внимания', 'В ремонте', 'Неисправен', 'Списан']
-const roles = ['Соцработник', 'Помощник по уходу']
 
 function normalizeCell(value: unknown): string {
   if (value instanceof Date) return value.toISOString().slice(0, 10)
@@ -130,17 +126,21 @@ export async function parseImportFile(
       }
     const rows: ImportRow[] = []
     const errors: string[] = []
+    const requiredHeaders = definition.headers.filter((header) => header.endsWith('*'))
     matrix.slice(1).forEach((cells, index) => {
       const row = getRowObject(headers, cells)
       if (Object.values(row).every((value) => !value)) return
       const rowNumber = index + 2
-      for (const header of definition.required) {
+      for (const header of requiredHeaders) {
         if (!row[header])
           errors.push(`Строка ${rowNumber}: заполните «${header.replace('*', '')}».`)
       }
-      if (kind !== 'keys' && !districts.includes(row['Подразделение*'] as District)) {
+      if (
+        kind !== 'keys' &&
+        !DISTRICTS.includes(row['Подразделение*'] as (typeof DISTRICTS)[number])
+      ) {
         errors.push(
-          `Строка ${rowNumber}: подразделение должно быть одним из: ${districts.join(', ')}.`,
+          `Строка ${rowNumber}: подразделение должно быть одним из: ${DISTRICTS.join(', ')}.`,
         )
       }
       if (kind === 'employees') {
@@ -154,20 +154,25 @@ export async function parseImportFile(
           )
         }
         const role = row.Должность
-        if (role && !roles.includes(role))
+        if (role && !EMPLOYEE_ROLES.includes(role as (typeof EMPLOYEE_ROLES)[number]))
           errors.push(`Строка ${rowNumber}: неизвестная должность «${role}».`)
         for (const [login, password, label] of [
-          ['Логин ЕАИС', 'Пароль ЕАИС', 'ЕАИС'],
-          ['Логин ЕИСДУ', 'Пароль ЕИСДУ', 'ЕИСДУ'],
+          ['Логин ЕАИС', 'Пароль ЕАИС', SYSTEM_ACCOUNT_SYSTEM.EAIS],
+          ['Логин ЕИСДУ', 'Пароль ЕИСДУ', SYSTEM_ACCOUNT_SYSTEM.EISDU],
         ]) {
           if (Boolean(row[login]) !== Boolean(row[password]))
             errors.push(`Строка ${rowNumber}: для ${label} заполните и логин, и пароль.`)
         }
       } else if (kind === 'tablets') {
         const status = row.Состояние
-        if (status && !statuses.includes(status))
+        if (
+          status &&
+          !IMPORTABLE_TABLET_STATUSES.includes(
+            status as (typeof IMPORTABLE_TABLET_STATUSES)[number],
+          )
+        )
           errors.push(`Строка ${rowNumber}: неизвестное состояние «${status}».`)
-        if (status === 'Списан' && !row['Причина списания'])
+        if (status === TABLET_STATUS.RETIRED && !row['Причина списания'])
           errors.push(`Строка ${rowNumber}: укажите причину списания.`)
       } else {
         for (const field of ['Дата выпуска*', 'Действует до']) {

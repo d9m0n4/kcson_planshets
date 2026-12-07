@@ -5,6 +5,7 @@ import { Dialog } from './Dialog'
 import { FormField } from './FormField'
 import { Input } from './Input'
 import { Textarea } from './Textarea'
+import { handleError } from '../lib/errors'
 
 export function ConfirmActionDialog({
   title,
@@ -28,19 +29,15 @@ export function ConfirmActionDialog({
   const [typedPhrase, setTypedPhrase] = useState('')
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     setBusy(true)
-    setError('')
     try {
       await onConfirm(reason.trim())
       onClose()
     } catch (submitError) {
-      setError(
-        submitError instanceof Error ? submitError.message : 'Не удалось выполнить действие.',
-      )
+      handleError(submitError)
     } finally {
       setBusy(false)
     }
@@ -75,11 +72,6 @@ export function ConfirmActionDialog({
             required
           />
         </FormField>
-        {error && (
-          <p role="alert" className="text-sm text-rose-700">
-            {error}
-          </p>
-        )}
         <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
           <Button variant="secondary" onClick={close} disabled={busy}>
             Отмена

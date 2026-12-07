@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Check, Copy, Eye, EyeOff } from 'lucide-react'
+import { Button } from './Button'
 
 export function SecretValue({ value, label }: { value: string; label: string }) {
   const [visible, setVisible] = useState(false)
@@ -21,22 +22,17 @@ export function SecretValue({ value, label }: { value: string; label: string }) 
           {visible ? value : '••••••••••'}
         </div>
       </div>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="icon"
         onClick={() => setVisible((current) => !current)}
         aria-label={visible ? 'Скрыть' : 'Показать'}
-        className="rounded-md p-2 text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
       >
         {visible ? <EyeOff size={15} /> : <Eye size={15} />}
-      </button>
-      <button
-        type="button"
-        onClick={copy}
-        aria-label="Скопировать"
-        className="rounded-md p-2 text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-      >
+      </Button>
+      <Button variant="ghost" size="icon" onClick={copy} aria-label="Скопировать">
         {copied ? <Check size={15} className="text-emerald-600" /> : <Copy size={15} />}
-      </button>
+      </Button>
     </div>
   )
 }

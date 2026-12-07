@@ -1,14 +1,19 @@
+import { TABLET_STATUS } from '../../../entities/tablet'
+import { VIPNET_KEY_STATUS } from '../../../entities/vipnet-key'
+import { EMPLOYMENT_STATUS } from '../../../entities/employee'
+import type { AuditEntry } from '../../../entities/audit-entry'
+
 const statusLabels: Record<string, string> = {
-  in_use: 'Используется',
-  reserve: 'В резерве',
-  attention: 'Требует внимания',
-  repair: 'В ремонте',
-  broken: 'Неисправен',
-  retired: 'Списан',
-  active: 'Работает',
-  dismissed: 'Уволен',
-  available: 'Свободен',
-  defective: 'Неисправен',
+  in_use: TABLET_STATUS.IN_USE,
+  reserve: TABLET_STATUS.RESERVE,
+  attention: TABLET_STATUS.ATTENTION,
+  repair: TABLET_STATUS.REPAIR,
+  broken: TABLET_STATUS.BROKEN,
+  retired: TABLET_STATUS.RETIRED,
+  [EMPLOYMENT_STATUS.ACTIVE]: 'Работает',
+  [EMPLOYMENT_STATUS.DISMISSED]: 'Уволен',
+  available: VIPNET_KEY_STATUS.AVAILABLE,
+  defective: VIPNET_KEY_STATUS.DEFECTIVE,
 }
 
 const fieldLabels: Record<string, string> = {
@@ -28,14 +33,6 @@ const fieldLabels: Record<string, string> = {
 }
 
 type AuditRow = Record<string, unknown>
-type AuditChange = {
-  id: string
-  title: string
-  detail: string
-  date: string
-  type: 'key' | 'password' | 'device'
-}
-
 function readChanges(value: unknown): Record<string, unknown> {
   if (typeof value === 'string') {
     try {
@@ -80,7 +77,8 @@ function describeTitle(action: string, entity: string, changes: Record<string, u
   if (action === 'assigned') return 'Планшет выдан сотруднику'
   if (action === 'returned') return 'Планшет возвращён в резерв'
   if (action === 'deleted') return 'Запись архивирована'
-  if (entity === 'employee' && changes.employment_status === 'dismissed') return 'Сотрудник уволен'
+  if (entity === 'employee' && changes.employment_status === EMPLOYMENT_STATUS.DISMISSED)
+    return 'Сотрудник уволен'
   if (entity === 'tablet' && changes.status && typeof changes.status === 'object') {
     const next = (changes.status as Record<string, unknown>).new
     if (next === 'retired') return 'Планшет списан'
@@ -155,7 +153,7 @@ function describeDetails(entity: string, action: string, changes: Record<string,
   return details.join(' · ')
 }
 
-export function formatAuditEntry(row: AuditRow): AuditChange {
+export function formatAuditEntry(row: AuditRow): AuditEntry {
   const changes = readChanges(row.changes)
   const entity = String(row.entity_type || '')
   const action = String(row.action || '')

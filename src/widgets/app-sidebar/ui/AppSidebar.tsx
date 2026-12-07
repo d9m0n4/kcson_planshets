@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { DISTRICTS } from '../../../entities/department'
 import {
   Activity,
   ChevronLeft,
@@ -10,6 +11,7 @@ import {
   Users,
   X,
 } from 'lucide-react'
+import { Button } from '../../../shared/ui'
 
 export type PageId = 'overview' | 'tablets' | 'employees' | 'keys' | 'history'
 const items: { id: PageId; label: string; icon: typeof LayoutDashboard }[] = [
@@ -42,7 +44,8 @@ export function AppSidebar({
   return (
     <>
       {open && (
-        <button
+        <Button
+          variant="unstyled"
           aria-label="Закрыть меню"
           onClick={onClose}
           className="fixed inset-0 z-30 bg-slate-950/30 lg:hidden"
@@ -63,13 +66,14 @@ export function AppSidebar({
               </div>
             </div>
           </div>
-          <button
+          <Button
+            variant="unstyled"
             onClick={onClose}
             className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 lg:hidden"
             aria-label="Закрыть"
           >
             <X size={18} />
-          </button>
+          </Button>
         </div>
         <div className="mx-4 mb-5 rounded-xl border border-white/[.08] bg-white/[.04] p-3">
           <div className="text-[10px] font-semibold uppercase tracking-[.13em] text-slate-400">
@@ -89,7 +93,8 @@ export function AppSidebar({
         </div>
         <nav className="space-y-1 px-3">
           {items.map(({ id, label, icon: Icon }) => (
-            <button
+            <Button
+              variant="unstyled"
               key={id}
               onClick={() => {
                 onChange(id)
@@ -106,14 +111,16 @@ export function AppSidebar({
                   {counts[id]}
                 </span>
               )}
-            </button>
+            </Button>
           ))}
         </nav>
         <div className="mt-7 px-4 pb-2 text-[10px] font-semibold uppercase tracking-[.16em] text-slate-500">
           РАЗДЕЛЫ
         </div>
         <div className="space-y-1 px-3">
-          <button
+          <Button
+            variant="unstyled"
+            aria-expanded={expanded}
             onClick={() => setExpanded(!expanded)}
             className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[13px] text-slate-300 hover:bg-white/[.07]"
           >
@@ -128,11 +135,12 @@ export function AppSidebar({
               className={`transition-transform ${expanded ? '-rotate-90' : ''}`}
               size={14}
             />
-          </button>
+          </Button>
           {expanded && (
             <div className="ml-8 space-y-1 pb-1 text-xs text-slate-400">
-              {['Яранск', 'Кикнур', 'Санчурск', 'Тужа'].map((town) => (
-                <button
+              {DISTRICTS.map((town) => (
+                <Button
+                  variant="unstyled"
                   key={town}
                   onClick={() => {
                     onSelectDistrict(town)
@@ -142,7 +150,7 @@ export function AppSidebar({
                   className="block w-full rounded-md py-1.5 text-left hover:text-white"
                 >
                   {town}
-                </button>
+                </Button>
               ))}
             </div>
           )}
