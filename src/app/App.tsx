@@ -55,8 +55,6 @@ export function App() {
   const [importingData, setImportingData] = useState(false)
   const [notice, setNotice] = useState('')
 
-  const a = '1'
-
   const loadRegistry = async (quiet = false) => {
     if (!quiet) setAuth('loading')
     const response = await fetch('/api/registry', { credentials: 'include' })
