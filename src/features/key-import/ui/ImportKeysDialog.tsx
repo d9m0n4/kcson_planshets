@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { Check, FileKey2, FolderOpen, X } from 'lucide-react'
 import type { VipnetKey } from '../../../entities/asset'
-import { formatKeyDate, keyDateTimestamp } from '../../../shared/ui'
+import { formatKeyDate, keyDateTimestamp } from '../../../shared/utils'
 
 type FileVersion = { filename: string; keyName: string; modifiedAt: string; relativePath: string }
 type Candidate = FileVersion & { match?: VipnetKey; state: 'new' | 'old' | 'unknown' }

@@ -165,7 +165,7 @@ export function TabletsPage({
               Поиск по ФИО, серийному и инвентарному номеру
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap md:flex-nowrap items-center gap-2">
             <label className="flex h-9 min-w-[195px] flex-1 items-center gap-2 rounded-lg border border-line px-3 sm:flex-none">
               <Search size={14} className="text-slate-400" />
               <input

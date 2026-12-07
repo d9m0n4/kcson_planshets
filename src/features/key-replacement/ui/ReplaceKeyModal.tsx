@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { ArrowRight, KeyRound } from 'lucide-react'
 import type { Tablet, VipnetKey } from '../../../entities/asset'
-import { Button, Dialog, DialogActions, FormField, Select, formatKeyDate } from '../../../shared/ui'
+import { Button, Dialog, DialogActions, FormField, Select } from '../../../shared/ui'
+import { formatKeyDate } from '../../../shared/utils'
 
 type PreviousKeyStatus = 'Свободен' | 'Неисправен' | 'Заменён'
 

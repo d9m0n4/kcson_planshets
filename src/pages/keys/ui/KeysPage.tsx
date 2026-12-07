@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { Archive, Eye, EyeOff, FolderOpen, KeyRound, Pencil, Search } from 'lucide-react'
 import type { Tablet, VipnetKey } from '../../../entities/asset'
 import { StatusBadge } from '../../../entities/asset'
-import { formatKeyDate, keyDateTimestamp, Select, SortButton, StatCard } from '../../../shared/ui'
+import { Select, SortButton, StatCard } from '../../../shared/ui'
+import { formatKeyDate, keyDateTimestamp } from '../../../shared/utils'
 
 export function KeysPage({
   keys,
